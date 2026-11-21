@@ -8,6 +8,10 @@ const ANNIE =
 const RIVEN =
   'CMAAAAAAAAAQCAAAUYAQAAIBAAACUAAEAMAAAOSNY4AQCAYAGAAQKABMAMDAA2LLSYAQEBAAAAWUHKIBVQAQCBAAGUBQGAYAFWIQDTYBAMCABAABSMA5OAIEAYACAK4VAGSQCAACAECQAKABAYAGKBIBAAAC2AIDAAWQEBAAQAAZMAIBAUACMAIGAAUQCBQAFM';
 
+/** Código en la versión 0x14 (cada carta con su numeración) de un mazo de Ezreal, de otra web. */
+const EZREAL =
+  'CQAAAAAAAAAACAQGAEAQGAIFAAAAGAYAAAAF6AFJAEALKAIDAMAAARQAKAAIYAICAQAAASIAPEBAEAAAAB2ABOQBAMCAAAEAAEAIUAIASYAQKAYAAAAGSAE7AIAKQAQCAMAABCABADDQCAIDAEAJKAIDAQAAATQAR4AQBVABAEDAAADFAABACBAAACCACAIGAAAGKAYCAAAAA2IAYAAQEAYAAA6QBCABAICAAAEAAEAI6AIBAMAQBFIB';
+
 const mapa = (entradas: { cardId: string; copias: number }[]) =>
   Object.fromEntries(entradas.map((e) => [e.cardId, e.copias]));
 
@@ -105,6 +109,54 @@ describe('códigos de mazo', () => {
       'RAD-041': 1,
     });
     expect(d.campeon?.cardId).toBe('RAD-043');
+  });
+
+  it('descodifica la versión 0x14, con runas numeradas aparte (RAD-R03) y banquillo', () => {
+    const d = descodificarCodigoMazo(EZREAL);
+    expect(mapa(d.cartas)).toEqual({
+      // Runas de Radiance con numeración propia; la variante 1 es la B.
+      'RAD-R03B': 6,
+      'RAD-R05B': 6,
+      'OGN-095': 3,
+      'OGN-169': 3,
+      'OGN-181': 3,
+      'SFD-070': 3,
+      'SFD-080': 3,
+      'SFD-140': 3,
+      'UNL-073': 3,
+      'UNL-121': 3,
+      'OGN-116': 2,
+      'OGN-186': 2,
+      'UNL-128': 2,
+      'UNL-138': 2,
+      'UNL-150': 2,
+      'OGN-105': 1,
+      'OGN-287': 1,
+      'OGN-296': 1,
+      'SFD-136': 1,
+      'SFD-199': 1, // Leyenda
+      'SFD-149A': 1, // Campeón
+      'UNL-078': 1,
+      'UNL-143': 1,
+      'UNL-212': 1,
+      'RAD-101': 1,
+    });
+    expect(mapa(d.banquillo)).toEqual({
+      'UNL-132': 2,
+      'RAD-101': 2,
+      'OGN-105': 1,
+      'OGN-192': 1,
+      'SFD-061': 1,
+      'SFD-136': 1,
+      'UNL-128': 1,
+      'UNL-143': 1,
+    });
+    expect(d.campeon?.cardId).toBe('SFD-149A');
+  });
+
+  it('rechaza una versión del formato que no conoce', () => {
+    // Cabecera 0x15 y nada más.
+    expect(() => descodificarCodigoMazo('CUAAAAAAAAAAAAAAAAAAAAAAAA')).toThrow(/versión 21/);
   });
 
   it('pasa el código a texto sacando la copia del Campeón del mazo principal', () => {

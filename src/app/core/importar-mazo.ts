@@ -109,10 +109,18 @@ export function importarMazo(
       continue;
     }
     // El código puede venir entre paréntesis o corchetes, con número de colección
-    // ("OGN-004/298") o suelto al principio o al final. Solo cuenta si existe en el catálogo.
-    const codigo = [...resto.matchAll(CODIGO)].map((m) => m[1].toUpperCase()).find((c) => porId.has(c));
+    // ("OGN-004/298") o suelto al principio o al final. Solo cuenta si existe en el catálogo;
+    // una variante que no tengamos (OGN-169A, RAD-R03B) vale por su impresión base.
+    const codigos = [...resto.matchAll(CODIGO)].map((m) => m[1].toUpperCase());
+    const codigo =
+      codigos.find((c) => porId.has(c)) ??
+      codigos.map((c) => c.replace(/[A-Z*]$/, '')).find((c) => porId.has(c));
     const sinCodigo = codigo
-      ? resto.replace(CODIGO_ENVUELTO, (m, c: string) => (c.toUpperCase() === codigo ? ' ' : m)).trim()
+      ? resto
+          .replace(CODIGO_ENVUELTO, (m, c: string) =>
+            c.toUpperCase().replace(/[A-Z*]$/, '') === codigo.replace(/[A-Z*]$/, '') ? ' ' : m,
+          )
+          .trim()
       : resto;
     const card =
       (codigo && porId.get(codigo)) ||

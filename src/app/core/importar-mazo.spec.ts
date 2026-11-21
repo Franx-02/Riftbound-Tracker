@@ -135,6 +135,13 @@ Sideboard: 2 Brawl (Alternate Art)`;
     expect(r.mazo.banquillo).toEqual({ 'OGN-003': 2 });
   });
 
+  it('una variante que el catálogo no tiene vale por su impresión base', () => {
+    const r = importarMazo('3 Brawl (OGN-003B)\n2 OGN-005A', CATALOGO, 'x');
+    expect(r.noEncontradas).toEqual([]);
+    expect(r.mazo.principal).toEqual({ 'OGN-003': 3 });
+    expect(r.mazo.campos).toEqual(['OGN-005']);
+  });
+
   it('no toma por carta una "x" inicial del nombre', () => {
     const cat = [...CATALOGO, carta({ cardId: 'OGN-099', name: 'Xerath, Magus' })];
     expect(importarMazo('3 Xerath, Magus', cat, 'x').mazo.principal).toEqual({ 'OGN-099': 3 });
