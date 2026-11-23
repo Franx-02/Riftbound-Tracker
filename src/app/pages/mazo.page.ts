@@ -34,6 +34,17 @@ type Destino = 'leyenda' | 'campeon' | 'principal' | 'runas' | 'campos' | 'banqu
 
 const POR_PAGINA = 48;
 
+type Vista = 'lista' | 'cartas';
+const CLAVE_VISTA = 'riftbound-mazo-vista';
+
+function leerVista(): Vista {
+  try {
+    return localStorage.getItem(CLAVE_VISTA) === 'cartas' ? 'cartas' : 'lista';
+  } catch {
+    return 'lista';
+  }
+}
+
 const TIPOS: { tipo: string; nombre: string }[] = [
   { tipo: 'Unit', nombre: 'Unidades' },
   { tipo: 'Spell', nombre: 'Hechizos' },
@@ -83,6 +94,24 @@ interface GrupoFaltan {
             (change)="renombrar($event)"
           />
           <span class="estado" [class.legal]="legal()">{{ legal() ? 'Legal' : 'Incompleto' }}</span>
+          <div class="vista" role="group" aria-label="Cómo ver el mazo">
+            <button
+              type="button"
+              [class.activa]="vista() === 'lista'"
+              [attr.aria-pressed]="vista() === 'lista'"
+              (click)="cambiarVista('lista')"
+            >
+              Lista
+            </button>
+            <button
+              type="button"
+              [class.activa]="vista() === 'cartas'"
+              [attr.aria-pressed]="vista() === 'cartas'"
+              (click)="cambiarVista('cartas')"
+            >
+              Cartas
+            </button>
+          </div>
           <a class="boton-simular" [routerLink]="['/mazos', m.id, 'simular']">▶ Probar</a>
           <details class="mas">
             <summary class="secondary" aria-label="Más acciones">⋯</summary>
@@ -100,6 +129,111 @@ interface GrupoFaltan {
           <p class="error" role="alert">{{ mazos.error() }}</p>
         }
 
+        @if (vista() === 'cartas') {
+          <!-- El mazo entero con las imágenes, para verlo de un vistazo. Se puede seguir
+               ajustando copias desde cada carta; para añadir nuevas, la vista de lista. -->
+          <section class="galeria" aria-label="Cartas del mazo">
+            @if (!cartasEnMazo()) {
+              <p class="muted">El mazo está vacío. Añade cartas desde la vista de lista.</p>
+            }
+            @if (leyenda() || campeon()) {
+              <div class="grupo-galeria">
+                <h2>Leyenda y Campeón</h2>
+                <ul class="cartas grandes">
+                  @if (leyenda(); as l) {
+                    <li class="ficha" [style]="estilo(l)">
+                      <a [routerLink]="['/carta', l.cardId]" class="ficha-img">
+                        <img [src]="l.imgUrl | thumb: 300" [alt]="l.name" width="240" height="335" />
+                      </a>
+                      <span class="papel">Leyenda</span>
+                      <span class="ficha-nombre">{{ l.name }}</span>
+                    </li>
+                  }
+                  @if (campeon(); as c) {
+                    <li class="ficha" [style]="estilo(c)">
+                      <a [routerLink]="['/carta', c.cardId]" class="ficha-img">
+                        <img [src]="c.imgUrl | thumb: 300" [alt]="c.name" width="240" height="335" />
+                      </a>
+                      <span class="papel">Campeón</span>
+                      <span class="ficha-nombre">{{ c.name }}</span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+            @for (g of principalPorTipo(); track g.nombre) {
+              <div class="grupo-galeria">
+                <h2>
+                  {{ g.nombre }} <span class="muted">{{ g.total }}</span>
+                </h2>
+                <ul class="cartas">
+                  @for (x of g.lineas; track x.card.cardId) {
+                    <ng-container
+                      *ngTemplateOutlet="ficha; context: { $implicit: x, zona: 'principal' }"
+                    />
+                  }
+                </ul>
+              </div>
+            }
+            @if (contar(m.runas)) {
+              <div class="grupo-galeria">
+                <h2>
+                  Runas <span class="muted">{{ contar(m.runas) }}/{{ tamanoRunas }}</span>
+                </h2>
+                <ul class="cartas">
+                  @for (x of lineas(m.runas); track x.card.cardId) {
+                    <ng-container
+                      *ngTemplateOutlet="ficha; context: { $implicit: x, zona: 'runas' }"
+                    />
+                  }
+                </ul>
+              </div>
+            }
+            @if (m.campos.length) {
+              <div class="grupo-galeria">
+                <h2>
+                  Campos de batalla <span class="muted">{{ m.campos.length }}/{{ numCampos }}</span>
+                </h2>
+                <ul class="cartas campos-galeria">
+                  @for (id of m.campos; track id) {
+                    @if (catalog.card(id); as c) {
+                      <li class="ficha" [style]="estilo(c)">
+                        <a [routerLink]="['/carta', c.cardId]" class="ficha-img">
+                          <img [src]="c.imgUrl | thumb: 400" [alt]="c.name" width="335" height="240" />
+                        </a>
+                        <div class="controles">
+                          <button
+                            type="button"
+                            class="mini"
+                            (click)="quitarCampo(id)"
+                            aria-label="Quitar"
+                          >
+                            ×
+                          </button>
+                        </div>
+                        <span class="ficha-nombre">{{ c.name }}</span>
+                      </li>
+                    }
+                  }
+                </ul>
+              </div>
+            }
+            @if (contar(m.banquillo)) {
+              <div class="grupo-galeria">
+                <h2>
+                  Banquillo <span class="muted">{{ contar(m.banquillo) }}</span>
+                </h2>
+                <ul class="cartas">
+                  @for (x of lineas(m.banquillo); track x.card.cardId) {
+                    <ng-container
+                      *ngTemplateOutlet="ficha; context: { $implicit: x, zona: 'banquillo' }"
+                    />
+                  }
+                </ul>
+              </div>
+            }
+          </section>
+        } @else {
         <div class="columnas">
           <!-- El mazo -->
           <section class="mazo" aria-label="Mazo">
@@ -400,7 +534,45 @@ interface GrupoFaltan {
             }
           </section>
         </div>
+        }
       }
+
+      <!-- Una carta de la vista "Cartas": imagen, copias y −/+ encima. -->
+      <ng-template #ficha let-x let-zona="zona">
+        <li class="ficha" [style]="estilo(x.card)">
+          <a [routerLink]="['/carta', x.card.cardId]" class="ficha-img">
+            <img
+              [src]="x.card.imgUrl | thumb: 300"
+              [alt]="x.card.name"
+              loading="lazy"
+              decoding="async"
+              width="240"
+              height="335"
+            />
+          </a>
+          <span class="copias">×{{ x.n }}</span>
+          <div class="controles">
+            <button
+              type="button"
+              class="mini"
+              (click)="cambiar(zona, x.card, -1)"
+              [attr.aria-label]="'Quitar una copia de ' + x.card.name"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              class="mini"
+              [disabled]="!sePuedeSumar(zona, x.card)"
+              (click)="cambiar(zona, x.card, 1)"
+              [attr.aria-label]="'Añadir una copia de ' + x.card.name"
+            >
+              +
+            </button>
+          </div>
+          <span class="ficha-nombre">{{ x.card.name }}</span>
+        </li>
+      </ng-template>
 
       <ng-template #linea let-x let-zona="zona">
         <li class="linea" [style]="estilo(x.card)">
@@ -602,6 +774,122 @@ interface GrupoFaltan {
     .estado.legal {
       background: rgb(34 197 94 / 18%);
       color: #86efac;
+    }
+    /* Conmutador Lista / Cartas. */
+    .vista {
+      display: inline-flex;
+      border: 1px solid var(--border-claro);
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .vista button {
+      padding: 6px 14px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      box-shadow: none;
+      font-size: 0.85rem;
+    }
+    .vista button.activa {
+      background: var(--accent-suave);
+      color: var(--accent);
+    }
+    /* Vista "Cartas": el mazo entero en cuadrícula de imágenes, por zonas. */
+    .galeria {
+      display: grid;
+      gap: 20px;
+    }
+    .grupo-galeria h2 {
+      margin: 0 0 8px;
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .cartas {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 12px 10px;
+    }
+    .cartas.grandes {
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      max-width: 400px;
+    }
+    .cartas.campos-galeria {
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    }
+    .ficha {
+      position: relative;
+      display: grid;
+      gap: 4px;
+    }
+    .ficha-img {
+      display: block;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgb(0 0 0 / 0.45);
+      transition: transform 0.15s ease;
+    }
+    .ficha-img img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--surface-2);
+    }
+    .ficha:hover .ficha-img {
+      transform: translateY(-2px);
+    }
+    .copias,
+    .papel {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      background: rgb(0 0 0 / 72%);
+      color: var(--text);
+      pointer-events: none;
+    }
+    .papel {
+      background: var(--dom-a, var(--accent));
+      color: #0d0f13;
+    }
+    .controles {
+      position: absolute;
+      right: 6px;
+      bottom: 30px;
+      display: flex;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .ficha:hover .controles,
+    .ficha:focus-within .controles {
+      opacity: 1;
+    }
+    @media (hover: none) {
+      .controles {
+        opacity: 1;
+      }
+    }
+    .controles .mini {
+      background: rgb(13 15 19 / 85%);
+      backdrop-filter: blur(4px);
+    }
+    .ficha-nombre {
+      font-size: 0.78rem;
+      text-align: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .columnas {
       display: grid;
@@ -903,6 +1191,17 @@ interface GrupoFaltan {
       .resultados {
         max-height: 60dvh;
       }
+      .cartas {
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+        gap: 10px 8px;
+      }
+      .cartas.grandes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-width: 320px;
+      }
+      .cartas.campos-galeria {
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      }
     }
   `,
 })
@@ -919,6 +1218,8 @@ export class MazoPage {
   readonly id = input.required<string>();
 
   protected readonly destino = signal<Destino>('leyenda');
+  /** "lista" es el editor por zonas; "cartas", el mazo entero en imágenes. Se recuerda. */
+  protected readonly vista = signal<Vista>(leerVista());
   protected readonly texto = signal('');
   protected readonly limite = signal(POR_PAGINA);
   protected readonly enviado = signal(false);
@@ -1174,6 +1475,15 @@ export class MazoPage {
     if (n > 0) actual[c.cardId] = n;
     else delete actual[c.cardId];
     this.guardar({ ...m, [zona]: actual });
+  }
+
+  protected cambiarVista(v: Vista): void {
+    this.vista.set(v);
+    try {
+      localStorage.setItem(CLAVE_VISTA, v);
+    } catch {
+      // Sin almacenamiento, solo no se recuerda.
+    }
   }
 
   protected quitarCampo(id: string): void {
