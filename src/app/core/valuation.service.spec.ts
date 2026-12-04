@@ -39,6 +39,16 @@ const CATALOGO = {
       domains: [],
       soloFoil: true,
     },
+    // Promo de RAD-001: sale dentro de la original, no como carta aparte.
+    {
+      cardId: 'OPP-001',
+      name: 'Con Precio (Champion)',
+      set: 'OPP',
+      rarity: 'Promo',
+      type: 'Unit',
+      domains: [],
+      promoDe: 'RAD-001',
+    },
   ],
 };
 
@@ -103,6 +113,19 @@ describe('CatalogService', () => {
 
     expect(filtradas()).toBe(4);
     expect(carta()).toBe('Con Precio');
+  });
+
+  it('una promo con original no sale aparte: va dentro de la original', async () => {
+    const catalog = TestBed.inject(CatalogService);
+    await catalog.load();
+    expect(catalog.filter({}).map((c) => c.cardId)).not.toContain('OPP-001');
+    expect(catalog.filter({ texto: 'con precio' }).map((c) => c.cardId)).toEqual(['RAD-001']);
+    // Pidiendo su set de promos expresamente, sí sale.
+    expect(catalog.filter({ sets: ['OPP'] }).map((c) => c.cardId)).toEqual(['OPP-001']);
+    expect(catalog.promos('rad-001').map((c) => c.cardId)).toEqual(['OPP-001']);
+    expect(catalog.promos('OPP-001')).toEqual([]);
+    // Sigue existiendo como carta: su ficha y sus copias van por su cardId.
+    expect(catalog.card('OPP-001')?.promoDe).toBe('RAD-001');
   });
 
   it('etiqueta los candidatos con su set, o promos si la expansión no es de ninguno', async () => {

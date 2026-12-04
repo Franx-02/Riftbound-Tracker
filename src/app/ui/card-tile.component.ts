@@ -75,6 +75,9 @@ const CIERRE_MS = 2500;
           @if (owned().foil > 0) {
             <span class="foil" aria-hidden="true">✦{{ owned().foil }}</span>
           }
+          @if (promos() > 0) {
+            <span class="foil" aria-hidden="true">P{{ promos() }}</span>
+          }
         </span>
       } @else if (descartada()) {
         <span class="etiqueta descartada">no la quiero</span>
@@ -569,6 +572,11 @@ export class CardTileComponent {
   readonly readonly = input(false);
   /** Oscurecer si no hay copias (vista de carpeta). */
   readonly dim = input(false);
+  /**
+   * Copias de sus versiones promo (OPP-083 dentro de OGN-083): suman al total de la
+   * insignia, pero el "+"/"−" de la tarjeta sigue tocando solo la versión original.
+   */
+  readonly promos = input(0);
   /** Modo selección múltiple: la tarjeta entera marca o desmarca en vez de abrir la ficha. */
   readonly seleccion = input(false);
   readonly seleccionada = input(false);
@@ -596,13 +604,19 @@ export class CardTileComponent {
 
   protected readonly pricing = computed(() => this.valuation.pricing(this.card().cardId));
   protected readonly colores = computed(() => estiloDominios(this.card().domains));
-  protected readonly copias = computed(() => this.owned().normal + this.owned().foil);
+  protected readonly copias = computed(
+    () => this.owned().normal + this.owned().foil + this.promos(),
+  );
   /** Marcada como "No la quiero". Solo en la colección propia: es una preferencia personal. */
   protected readonly descartada = computed(
     () => !this.readonly() && this.descartadas.ids().has(this.card().cardId),
   );
   protected readonly detalleCopias = computed(() => {
     const { normal, foil } = this.owned();
-    return `${normal} ${normal === 1 ? 'normal' : 'normales'}, ${foil} foil`;
+    const promos = this.promos();
+    return (
+      `${normal} ${normal === 1 ? 'normal' : 'normales'}, ${foil} foil` +
+      (promos ? `, ${promos} promo` : '')
+    );
   });
 }

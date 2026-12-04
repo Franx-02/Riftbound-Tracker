@@ -1,5 +1,5 @@
 import { Component, Injectable, computed, inject, signal } from '@angular/core';
-import { CatalogService } from '../core/catalog.service';
+import { CatalogCard, CatalogService } from '../core/catalog.service';
 import { CollectionService } from '../core/collection.service';
 import { TraduccionService } from '../core/traduccion.service';
 import { CabeceraComponent } from '../ui/cabecera.component';
@@ -102,7 +102,9 @@ export class CatalogFiltersState {
 
         <ul class="rejilla entrada">
           @for (c of visibles(); track c.cardId) {
-            <li><app-card-tile [card]="c" [owned]="col.qty(c.cardId)" /></li>
+            <li>
+              <app-card-tile [card]="c" [owned]="col.qty(c.cardId)" [promos]="copiasPromo(c)" />
+            </li>
           }
         </ul>
 
@@ -224,8 +226,18 @@ export class CatalogPage {
     });
     if (!this.f.soloMias()) return cartas;
     const mias = this.col.cards();
-    return cartas.filter((c) => mias.has(c.cardId));
+    return cartas.filter((c) => mias.has(c.cardId) || this.copiasPromo(c) > 0);
   });
+
+  /** Copias tuyas de las versiones promo de una carta: se enseñan dentro de la original. */
+  protected copiasPromo(c: CatalogCard): number {
+    let n = 0;
+    for (const p of this.catalog.promos(c.cardId)) {
+      const q = this.col.qty(p.cardId);
+      n += q.normal + q.foil;
+    }
+    return n;
+  }
 
   protected readonly visibles = computed(() => this.resultados().slice(0, this.f.limite()));
 

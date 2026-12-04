@@ -33,6 +33,11 @@ export interface CatalogCard {
   overnumbered: boolean;
   /** Solo se imprime en foil (raras, épicas, showcase y promos). Ausente = también normal. */
   soloFoil?: true;
+  /**
+   * En una promo, el cardId de su versión original (OPP-083 -> OGN-083). La app las
+   * enseña como una sola carta: la promo es una versión más de la original.
+   */
+  promoDe?: string;
 }
 
 export interface CatalogSet {
@@ -110,6 +115,17 @@ export class CatalogService {
   // Todo lo derivado es computed y no un campo normal: así, quien lea card(), mapping()
   // o filter() dentro de un computed o una plantilla se recalcula cuando llegan los datos.
   private readonly porCardId = computed(() => new Map(this.cards().map((c) => [c.cardId, c])));
+  /** De cada carta original, sus versiones promo. */
+  private readonly promosPorOriginal = computed(() => {
+    const m = new Map<string, CatalogCard[]>();
+    for (const c of this.cards()) {
+      if (!c.promoDe) continue;
+      const lista = m.get(c.promoDe) ?? [];
+      lista.push(c);
+      m.set(c.promoDe, lista);
+    }
+    return m;
+  });
   /** Nombre y código normalizados por carta, para no recalcularlos en cada búsqueda. */
   private readonly indice = computed(() =>
     this.cards().map((card) => ({
@@ -155,6 +171,11 @@ export class CatalogService {
     return this.porCardId().get(cardId.toUpperCase());
   }
 
+  /** Las versiones promo de una carta original (vacío si no tiene o si ella misma es promo). */
+  promos(cardId: string): readonly CatalogCard[] {
+    return this.promosPorOriginal().get(cardId.toUpperCase()) ?? [];
+  }
+
   mapping(cardId: string): CardMapping {
     return this.mapeo()?.mapping[cardId.toUpperCase()] ?? SIN_MAPEAR;
   }
@@ -196,6 +217,9 @@ export class CatalogService {
     return this.indice()
       .filter(({ card, nombre, codigo }) => {
         if (filtros.sets?.length && !filtros.sets.includes(card.set)) return false;
+        // Una promo con original sale dentro de la original, no como carta aparte; salvo
+        // si se ha pedido su set de promos expresamente.
+        if (card.promoDe && !filtros.sets?.includes(card.set)) return false;
         if (filtros.rarities?.length && !filtros.rarities.includes(card.rarity)) return false;
         if (filtros.types?.length && !filtros.types.includes(card.type)) return false;
         if (filtros.domains?.length && !card.domains.some((d) => filtros.domains!.includes(d)))

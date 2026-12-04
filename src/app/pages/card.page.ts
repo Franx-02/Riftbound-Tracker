@@ -93,6 +93,14 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
                   · power {{ c.power }}
                 }
               </p>
+              @if (c.promoDe && catalog.card(c.promoDe); as original) {
+                <p class="promo-de">
+                  Versión promo de
+                  <a [routerLink]="['/carta', original.cardId]">{{ original.name }}</a>
+                  <span class="muted">({{ original.cardId }})</span>: en el catálogo y en tu
+                  colección salen juntas.
+                </p>
+              }
             </header>
 
             <section class="bloque">
@@ -134,6 +142,35 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
                 <p class="error" role="alert">{{ descartadas.error() }}</p>
               }
             </section>
+
+            @if (catalog.promos(c.cardId); as promos) {
+              @if (promos.length) {
+                <!-- Las promos de esta carta son la misma carta: sus copias se llevan aquí. -->
+                <section class="bloque">
+                  <h2>Versiones promo</h2>
+                  <ul class="promos">
+                    @for (p of promos; track p.cardId) {
+                      <li class="promo">
+                        <a [routerLink]="['/carta', p.cardId]" class="promo-img">
+                          @if (p.imgUrl) {
+                            <img [src]="p.imgUrl | thumb: 120" [alt]="p.name" width="60" height="84" />
+                          }
+                        </a>
+                        <div class="promo-datos">
+                          <a [routerLink]="['/carta', p.cardId]" class="promo-nombre">{{ p.name }}</a>
+                          <span class="muted">
+                            {{ p.cardId }} · {{ p.setName }} · {{ precioPromo(p.cardId) | eur }}
+                          </span>
+                          @if (col.editable()) {
+                            <app-qty-control [cardId]="p.cardId" />
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
+            }
 
             <section class="bloque">
               <h2>Lista de deseos</h2>
@@ -446,6 +483,49 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
       border-radius: var(--radio-s);
       padding: 16px;
     }
+    .promo-de {
+      margin: 6px 0 0;
+      font-size: 0.9rem;
+    }
+    .promos {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 12px;
+    }
+    .promo {
+      display: grid;
+      grid-template-columns: 60px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .promo-img {
+      display: block;
+      aspect-ratio: 744 / 1039;
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--surface-2);
+    }
+    .promo-img img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .promo-datos {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .promo-nombre {
+      font-weight: 600;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .promo-datos .muted {
+      font-size: 0.8rem;
+    }
     .no-la-quiero {
       display: flex;
       flex-wrap: wrap;
@@ -639,6 +719,12 @@ export class CardPage {
 
   protected readonly card = computed(() => this.catalog.card(this.cardId()));
   protected readonly pricing = computed(() => this.valuation.pricing(this.cardId()));
+
+  /** Precio de una versión promo, para la lista de versiones: la foil si no hay normal. */
+  protected precioPromo(cardId: string): number | null {
+    const p = this.valuation.pricing(cardId);
+    return p.normal ?? p.foil;
+  }
 
   // Texto en el idioma elegido; si falta la traducción, en inglés y avisando.
   protected readonly reglas = computed(() => this.t.texto(this.card()?.text));

@@ -98,6 +98,8 @@ export interface Carta {
   overnumbered: boolean;
   /** Solo se imprime en foil. Solo se escribe cuando es verdad, para no inflar el JSON. */
   soloFoil?: true;
+  /** En una promo: el cardId de su versión original (OPP-083 -> OGN-083). Ver enlazarPromos. */
+  promoDe?: string;
 }
 
 export interface Mapeo {
@@ -470,6 +472,55 @@ function validar(
   if (desconocidas.length) console.log('fuera del catalogo:\n  ' + desconocidas.join('\n  '));
 }
 
+// ------------------------------------------------------- promos y sus originales
+
+/** Una promo: de un set de promos (OPP, PR, JDG, el bundle de Worlds…) o con rareza Promo. */
+export function esPromo(c: Pick<Carta, 'rarity' | 'setName'>): boolean {
+  return c.rarity === 'Promo' || /promo|bundle|judge/i.test(c.setName);
+}
+
+/** El número sin el sufijo de variante: OPP-083 -> 083, UNL-R01C -> R01, OGN-007B -> 007. */
+const numeroBase = (cardId: string) => /^[A-Z]+-([A-Z]*\d+)/.exec(cardId)?.[1] ?? cardId;
+
+/**
+ * Enlaza cada promo con su versión original, la carta "de toda la vida" con el mismo nombre
+ * (sin coletillas como "(Champion)" o "(Metal)") y el mismo tipo: OPP-083 con OGN-083,
+ * OGN-007B con OGN-007, VEN-139A con VEN-139. La app las enseña como una sola carta, con la
+ * promo como una versión más (en la colección cada una sigue guardando sus copias).
+ *
+ * Si hay varias originales con ese nombre (reimpresiones, runas de cada set), gana la del
+ * mismo set, luego la del mismo número y luego la del set más antiguo. Una promo sin
+ * original (una carta que solo existe como promo) se queda como está.
+ */
+export function enlazarPromos(cartas: Iterable<Carta>, salida: Map<string, string>): number {
+  const lista = [...cartas];
+  const originales = new Map<string, Carta[]>();
+  for (const c of lista) {
+    if (esPromo(c) || c.alt || c.signature || c.overnumbered) continue;
+    const clave = c.type + '|' + normalizar(c.name);
+    const g = originales.get(clave) ?? [];
+    g.push(c);
+    originales.set(clave, g);
+  }
+  let enlazadas = 0;
+  for (const c of lista) {
+    if (!esPromo(c)) continue;
+    const candidatas = originales.get(c.type + '|' + normalizar(c.name));
+    if (!candidatas?.length) continue;
+    const puntos = (o: Carta) =>
+      (o.set === c.set ? 0 : 2) + (numeroBase(o.cardId) === numeroBase(c.cardId) ? 0 : 1);
+    const original = [...candidatas].sort(
+      (a, b) =>
+        puntos(a) - puntos(b) ||
+        (salida.get(a.set) ?? '').localeCompare(salida.get(b.set) ?? '') ||
+        a.cardId.localeCompare(b.cardId),
+    )[0];
+    c.promoDe = original.cardId;
+    enlazadas++;
+  }
+  return enlazadas;
+}
+
 // ------------------------------------------------------- cartas a mano
 
 /** Una entrada de tools/cartas-extra.json. */
@@ -605,6 +656,8 @@ async function main(): Promise<void> {
 
   // Cartas que RiftHunt aún no trae, añadidas a mano con su producto de Cardmarket fijo.
   const mapeosFijos = anadirCartasExtra(cartasPorId);
+  const salidaSet = new Map(bulk.sets.map((s) => [s.id, s.released]));
+  console.log('promos enlazadas con su original: ' + enlazarPromos(cartasPorId.values(), salidaSet));
 
   // Agrupa por set y nombre normalizado: ese grupo se mapea en bloque (ver mapearGrupo).
   const grupos = new Map<string, Carta[]>();

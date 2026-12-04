@@ -468,6 +468,7 @@ interface Fila {
                 <app-card-tile
                   [card]="c"
                   [owned]="fuente()!.get(c.cardId) ?? vacio"
+                  [promos]="copiasPromo(c.cardId)"
                   [readonly]="!propia()"
                   [dim]="true"
                   [seleccion]="seleccionando()"
@@ -1150,9 +1151,10 @@ export class CollectionPage implements OnInit {
    */
   protected readonly carpeta = computed(() => {
     const fuente = this.fuente() ?? new Map<string, CardQty>();
+    // Tener solo la promo (OPP-083) cuenta como tener la carta (OGN-083): van juntas.
     const tiene = (id: string) => {
       const q = fuente.get(id);
-      return !!q && q.normal + q.foil > 0;
+      return (!!q && q.normal + q.foil > 0) || this.copiasPromo(id) > 0;
     };
     const cartas = this.catalog.filter({
       texto: this.v.texto(),
@@ -1166,6 +1168,18 @@ export class CollectionPage implements OnInit {
     const pasa = this.filtroExtra();
     return this.ordenarCarpeta(this.filtrarCarpeta(cartas, tiene, descartadas, pasa));
   });
+
+  /** Copias (de la colección que se está viendo) de las versiones promo de una carta. */
+  protected copiasPromo(cardId: string): number {
+    const fuente = this.fuente();
+    if (!fuente) return 0;
+    let n = 0;
+    for (const p of this.catalog.promos(cardId)) {
+      const q = fuente.get(p.cardId);
+      if (q) n += q.normal + q.foil;
+    }
+    return n;
+  }
 
   private filtrarCarpeta(
     cartas: CatalogCard[],
@@ -1214,7 +1228,7 @@ export class CollectionPage implements OnInit {
     const fuente = this.fuente() ?? new Map<string, CardQty>();
     const tiene = (id: string) => {
       const q = fuente.get(id);
-      return !!q && q.normal + q.foil > 0;
+      return (!!q && q.normal + q.foil > 0) || this.copiasPromo(id) > 0;
     };
     // Las que no quieres no cuentan para completar el set (salvo que las tengas igualmente).
     const descartadas = this.propia() ? this.descartadas.ids() : new Set<string>();
@@ -1238,7 +1252,7 @@ export class CollectionPage implements OnInit {
     const fuente = this.fuente() ?? new Map<string, CardQty>();
     const tiene = (id: string) => {
       const q = fuente.get(id);
-      return !!q && q.normal + q.foil > 0;
+      return (!!q && q.normal + q.foil > 0) || this.copiasPromo(id) > 0;
     };
     const descartadas = this.propia() ? this.descartadas.ids() : new Set<string>();
     const cartas = this.catalog
