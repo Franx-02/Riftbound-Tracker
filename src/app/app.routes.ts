@@ -40,6 +40,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/intercambios.page').then((m) => m.IntercambiosPage),
       },
       {
+        path: 'repetidas',
+        title: 'Repetidas · Riftbound Tracker',
+        loadComponent: () => import('./pages/repetidas.page').then((m) => m.RepetidasPage),
+      },
+      {
         path: 'deseos',
         title: 'Lista de deseos · Riftbound Tracker',
         loadComponent: () => import('./pages/wishlist.page').then((m) => m.WishlistPage),

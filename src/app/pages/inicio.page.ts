@@ -688,6 +688,7 @@ export class InicioPage {
       },
       '/escanear': { color: 'var(--mind)', detalle: 'Añade cartas con la cámara' },
       '/intercambios': { color: 'var(--calm)', detalle: 'Lo que les sobra a otros' },
+      '/repetidas': { color: 'var(--accent)', detalle: 'Lo que te sobra para jugar' },
       '/mazos': { color: 'var(--order)', detalle: 'Crea y prueba tus mazos' },
       '/sobres': { color: 'var(--body)', detalle: 'Abre sobres virtuales' },
       '/bote': { color: 'var(--accent)', detalle: 'Tu presupuesto mensual' },

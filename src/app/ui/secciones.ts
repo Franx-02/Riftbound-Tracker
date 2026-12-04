@@ -79,6 +79,13 @@ export const SECCIONES: readonly Seccion[] = [
     icono: 'M4 8h13l-3-3M20 16H7l3 3',
     barra: false,
   },
+  {
+    ruta: '/repetidas',
+    texto: 'Repetidas',
+    // Dos cartas, una detrás de otra, y un "+" encima.
+    icono: caja(8, 3, 11, 15, 1.5) + 'M5 7v11.5A2.5 2.5 0 0 0 7.5 21H15M13.5 7.5v6M10.5 10.5h6',
+    barra: false,
+  },
 ];
 
 /** Solo en la hoja de "Más": en escritorio se llega desde Mi colección. */
