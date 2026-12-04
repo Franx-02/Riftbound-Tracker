@@ -31,6 +31,8 @@ export interface CatalogCard {
   alt: boolean;
   signature: boolean;
   overnumbered: boolean;
+  /** Solo se imprime en foil (raras, épicas, showcase y promos). Ausente = también normal. */
+  soloFoil?: true;
 }
 
 export interface CatalogSet {

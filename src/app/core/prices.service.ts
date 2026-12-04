@@ -7,6 +7,8 @@ export interface CardPrice {
   avg7: number | null;
   trendFoil: number | null;
   lowFoil: number | null;
+  /** Media de los últimos 7 días en foil. Puede faltar si la API es de antes de añadirla. */
+  avg7Foil?: number | null;
 }
 
 export interface PricesResponse {

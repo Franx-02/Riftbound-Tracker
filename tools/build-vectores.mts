@@ -21,9 +21,11 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 async function main() {
   const extractor = await pipeline('image-feature-extraction', MODELO_RED, { dtype: 'q8' });
-  const { cards } = JSON.parse(readFileSync(join(RAIZ, 'public/data/catalog.json'), 'utf8')) as {
-    cards: Carta[];
-  };
+  const { cards: todas } = JSON.parse(
+    readFileSync(join(RAIZ, 'public/data/catalog.json'), 'utf8'),
+  ) as { cards: Carta[] };
+  // Las cartas añadidas a mano sin imagen todavía (tools/cartas-extra.json) no se pueden escanear.
+  const cards = todas.filter((c) => c.imgUrl);
   // Los campos de batalla son apaisados: para escanearlos se sujetan en vertical (girados),
   // y como no se sabe hacia qué lado, se guardan girados 90° en los dos sentidos. El mismo
   // id sale dos veces; al puntuar se queda el mejor (puntuarRed).

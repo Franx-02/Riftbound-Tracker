@@ -190,7 +190,9 @@ async function medir(cartas: Carta[], huellas: Map<string, Huella>, muestras: nu
 
 async function main() {
   mkdirSync(CACHE, { recursive: true });
-  const { cards } = JSON.parse(readFileSync(CATALOGO, 'utf8')) as { cards: Carta[] };
+  const { cards: todas } = JSON.parse(readFileSync(CATALOGO, 'utf8')) as { cards: Carta[] };
+  // Las cartas añadidas a mano sin imagen todavía (tools/cartas-extra.json) no se pueden escanear.
+  const cards = todas.filter((c) => c.imgUrl);
   let hechas = 0;
   const lista = await enParalelo(cards, 12, async (c) => {
     const h = await huellaDe(await imagen(c), c.orientation === 'landscape');

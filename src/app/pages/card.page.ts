@@ -48,16 +48,26 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
         @let c = card()!;
         @let p = pricing();
         <!-- El arte de la carta, muy difuminado, de fondo de toda la página. -->
-        <img class="fondo" [src]="c.imgUrl | thumb: 240" alt="" aria-hidden="true" />
+        @if (c.imgUrl) {
+          <img class="fondo" [src]="c.imgUrl | thumb: 240" alt="" aria-hidden="true" />
+        }
         <article class="ficha" [style]="colores()">
           <div class="visor" [appInclinar]="14" [holo]="col.qty(c.cardId).foil > 0">
-            <img
-              class="imagen"
-              [src]="c.imgUrl | thumb: 600"
-              [alt]="c.name"
-              width="372"
-              height="520"
-            />
+            @if (c.imgUrl) {
+              <img
+                class="imagen"
+                [src]="c.imgUrl | thumb: 600"
+                [alt]="c.name"
+                width="372"
+                height="520"
+              />
+            } @else {
+              <!-- Carta añadida a mano antes de que haya imagen oficial (tools/cartas-extra.json). -->
+              <div class="imagen sin-imagen">
+                <span>{{ c.name }}</span>
+                <small class="muted">Aún sin imagen oficial</small>
+              </div>
+            }
           </div>
 
           <div class="datos entrada">
@@ -180,6 +190,11 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
                   <div>
                     <dt>Normal</dt>
                     <dd class="grande">{{ p.normal | eur }}</dd>
+                    @if (p.origen.normal === 'foil') {
+                      <dd class="origen">Solo existe en foil: vale lo que la foil</dd>
+                    } @else if (p.origen.normal === 'media7') {
+                      <dd class="origen">Media de 7 días: la tendencia no es fiable</dd>
+                    }
                     @if (p.detalle; as d) {
                       <dd class="muted">
                         desde {{ d.low | eur: '—' }} · media 7 días {{ d.avg7 | eur: '—' }}
@@ -189,13 +204,21 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
                   <div>
                     <dt>Foil</dt>
                     <dd class="grande">{{ p.foil | eur }}</dd>
+                    @if (p.origen.foil === 'media7') {
+                      <dd class="origen">Media de 7 días: la tendencia no es fiable</dd>
+                    }
                     @if (p.detalle; as d) {
-                      <dd class="muted">desde {{ d.lowFoil | eur: '—' }}</dd>
+                      <dd class="muted">
+                        desde {{ d.lowFoil | eur: '—' }}
+                        @if (d.avg7Foil) {
+                          · media 7 días {{ d.avg7Foil | eur }}
+                        }
+                      </dd>
                     }
                   </div>
                 </dl>
                 <p class="muted nota">
-                  Tendencia del día. Producto {{ p.idProduct }}
+                  Tendencia del día, salvo donde se indica. Producto {{ p.idProduct }}
                   @if (prices.data(); as d) {
                     · actualizado {{ d.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
                   }
@@ -377,6 +400,20 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
       display: block;
       view-transition-name: carta-activa;
     }
+    .sin-imagen {
+      display: grid;
+      place-content: center;
+      gap: 6px;
+      padding: 24px;
+      text-align: center;
+      font-family: var(--fuente-titulos);
+      font-size: 1.2rem;
+      border: 1px dashed var(--border-claro);
+    }
+    .sin-imagen small {
+      font-family: var(--fuente);
+      font-size: 0.8rem;
+    }
     .visor {
       position: sticky;
       top: 72px;
@@ -465,6 +502,10 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
     .nota {
       font-size: 0.8rem;
       margin: 8px 0 0;
+    }
+    .origen {
+      font-size: 0.8rem;
+      color: var(--accent);
     }
     .cardmarket {
       display: inline-block;

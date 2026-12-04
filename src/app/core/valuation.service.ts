@@ -12,11 +12,37 @@ export interface CardPricing {
   /** Alguien del grupo eligió el producto a mano. */
   corregido: boolean;
   corregidoPor: string | null;
-  /** Tendencia de Cardmarket. null = sin datos: nunca es 0 €. */
+  /** Precio por copia (ver `precioDe`). null = sin datos: nunca es 0 €. */
   normal: number | null;
   foil: number | null;
+  /** De dónde sale cada precio, para explicarlo en la ficha. */
+  origen: { normal: OrigenPrecio; foil: OrigenPrecio };
   /** El resto de cifras de Cardmarket, para la ficha. */
   detalle: CardPrice | null;
+}
+
+/**
+ * tendencia: la tendencia del día de Cardmarket, lo normal.
+ * media7: la tendencia estaba muy por debajo de la oferta más barata (pasa con productos
+ *   recién salidos, con pocas ventas) y se usa la media de los últimos 7 días.
+ * foil: la carta solo existe en foil y la copia "normal" se valora a precio de foil.
+ */
+export type OrigenPrecio = 'tendencia' | 'media7' | 'foil' | null;
+
+/**
+ * Precio de una copia a partir de las cifras de Cardmarket. La tendencia manda, salvo
+ * cuando es menos de la mitad de la oferta más barata: entonces no se puede comprar a ese
+ * precio y la media de 7 días se acerca más a lo que vale (la Ahri de K/DA salía a 6,95 €
+ * de tendencia con la más barata a 33 € y una media de 36,81 €).
+ */
+export function precioDe(
+  tendencia: number | null | undefined,
+  minimo: number | null | undefined,
+  media7: number | null | undefined,
+): { precio: number | null; origen: OrigenPrecio } {
+  if (!tendencia) return { precio: null, origen: null };
+  if (minimo && media7 && tendencia < minimo / 2) return { precio: media7, origen: 'media7' };
+  return { precio: tendencia, origen: 'tendencia' };
 }
 
 export interface CollectionValue {
@@ -46,6 +72,13 @@ export class ValuationService {
     const manual = this.overrides.get(cardId);
     const idProduct = manual?.idProduct ?? mapeo.idProduct;
     const detalle = idProduct ? (this.prices.data()?.prices[idProduct] ?? null) : null;
+    const foil = precioDe(detalle?.trendFoil, detalle?.lowFoil, detalle?.avg7Foil);
+    let normal = precioDe(detalle?.trend, detalle?.low, detalle?.avg7);
+    // Raras, épicas, showcase y promos solo existen en foil, pero el "+" las guarda como
+    // normales y Cardmarket no da tendencia normal de casi ninguna: valen lo que la foil.
+    if (normal.precio === null && foil.precio !== null && this.catalog.card(cardId)?.soloFoil) {
+      normal = { precio: foil.precio, origen: 'foil' };
+    }
     return {
       idProduct,
       // Una corrección manual la ha comprobado una persona: se trata como fiable.
@@ -53,8 +86,9 @@ export class ValuationService {
       motivo: manual ? `Corregido a mano por ${manual.by}` : mapeo.motivo,
       corregido: !!manual,
       corregidoPor: manual?.by ?? null,
-      normal: detalle?.trend ?? null,
-      foil: detalle?.trendFoil ?? null,
+      normal: normal.precio,
+      foil: foil.precio,
+      origen: { normal: normal.origen, foil: foil.origen },
       detalle,
     };
   }

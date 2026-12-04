@@ -6,7 +6,7 @@ import { MappingOverridesService } from './mapping-overrides.service';
 import { PricesService } from './prices.service';
 import { ValuationService } from './valuation.service';
 
-/** Tres cartas: una con precio, una sin precio normal y un token sin producto. */
+/** Una carta con precio, una sin precio normal, un token sin producto y una solo foil. */
 const CATALOGO = {
   generado: '2026-10-24',
   fuente: 'test',
@@ -29,6 +29,16 @@ const CATALOGO = {
       domains: [],
     },
     { cardId: 'RAD-T01', name: 'Token', set: 'RAD', rarity: 'Common', type: 'Unit', domains: [] },
+    // Como la Ahri de K/DA: solo foil, sin tendencia normal y con la foil rota.
+    {
+      cardId: 'KDA-001*',
+      name: 'Solo Foil',
+      set: 'RAD',
+      rarity: 'Showcase',
+      type: 'Legend',
+      domains: [],
+      soloFoil: true,
+    },
   ],
 };
 
@@ -39,8 +49,9 @@ const MAPEO = {
     'RAD-001': { idProduct: 1, confianza: 'alta', motivo: '', candidatos: [1, 9] },
     'RAD-002': { idProduct: 2, confianza: 'baja', motivo: '', candidatos: [2] },
     'RAD-T01': { idProduct: null, confianza: 'sin-mapear', motivo: '', candidatos: [] },
+    'KDA-001*': { idProduct: 3, confianza: 'alta', motivo: '', candidatos: [3] },
   },
-  productos: { 1: 6659, 2: 6659, 9: 6921 },
+  productos: { 1: 6659, 2: 6659, 3: 6938, 9: 6921 },
   expansiones: { 6659: 'RAD', 6921: null },
 };
 
@@ -49,6 +60,8 @@ const PRECIOS = {
   prices: {
     1: { trend: 2, low: 1, avg7: 2, trendFoil: 10, lowFoil: 8 },
     2: { trend: null, low: null, avg7: null, trendFoil: 5, lowFoil: 4 },
+    // Las cifras reales de la Ahri de K/DA el 2 de diciembre de 2026.
+    3: { trend: null, low: 33, avg7: null, trendFoil: 6.95, lowFoil: 33, avg7Foil: 36.81 },
     9: { trend: 50, low: 40, avg7: 50, trendFoil: 100, lowFoil: 90 },
   },
 };
@@ -88,7 +101,7 @@ describe('CatalogService', () => {
 
     await catalog.load();
 
-    expect(filtradas()).toBe(3);
+    expect(filtradas()).toBe(4);
     expect(carta()).toBe('Con Precio');
   });
 
@@ -137,6 +150,26 @@ describe('ValuationService', () => {
     ]);
     expect(v.copiasSinPrecio).toBe(7);
     expect(v.fueraDeCatalogo).toEqual(['OGS-004-P']);
+  });
+
+  it('una carta solo foil guardada como normal vale lo que la foil', () => {
+    const p = valuation.pricing('KDA-001*');
+    expect(p.normal).toBe(36.81);
+    expect(p.origen.normal).toBe('foil');
+    // Una carta que también existe en normal no toma el precio foil: sigue sin precio.
+    expect(valuation.pricing('RAD-002').normal).toBeNull();
+    const v = valuation.value(new Map([['KDA-001*', { normal: 1, foil: 0 }]]));
+    expect(v.total).toBe(36.81);
+    expect(v.sinPrecio).toEqual([]);
+  });
+
+  it('una tendencia por debajo de la mitad de la oferta más barata se cambia por la media de 7 días', () => {
+    const p = valuation.pricing('KDA-001*');
+    expect(p.foil).toBe(36.81);
+    expect(p.origen.foil).toBe('media7');
+    // Una tendencia normal se respeta.
+    expect(valuation.pricing('RAD-001').foil).toBe(10);
+    expect(valuation.pricing('RAD-001').origen.foil).toBe('tendencia');
   });
 
   it('una corrección manual manda sobre el mapeo y cuenta como fiable', async () => {

@@ -47,6 +47,8 @@ interface CartaFuente {
   alt: boolean;
   sig: boolean;
   over: boolean;
+  /** Acabados en los que se imprime: ['foil'], ['normal', 'foil']… null si no se sabe. */
+  finishes?: string[] | null;
 }
 
 interface SetFuente {
@@ -94,6 +96,8 @@ export interface Carta {
   alt: boolean;
   signature: boolean;
   overnumbered: boolean;
+  /** Solo se imprime en foil. Solo se escribe cuando es verdad, para no inflar el JSON. */
+  soloFoil?: true;
 }
 
 export interface Mapeo {
@@ -466,6 +470,69 @@ function validar(
   if (desconocidas.length) console.log('fuera del catalogo:\n  ' + desconocidas.join('\n  '));
 }
 
+// ------------------------------------------------------- cartas a mano
+
+/** Una entrada de tools/cartas-extra.json. */
+interface CartaExtra {
+  /** Id con el que la imprimirá RiftHunt cuando la añada (VEN-139A): así se deja de usar sola. */
+  cardId: string;
+  /** Carta de la que copia reglas, tipo, dominios y etiquetas (la misma carta, otro arte). */
+  base: string;
+  name: string;
+  rarity?: string;
+  alt?: boolean;
+  artist?: string | null;
+  /** Vacío mientras no haya imagen oficial: la carta sale con su nombre y el escáner la salta. */
+  imgUrl?: string;
+  /** Producto de Cardmarket, comprobado a mano. null si aún no se vende. */
+  idProduct: number | null;
+  motivo: string;
+}
+
+const EXTRA = join(RAIZ, 'tools', 'cartas-extra.json');
+
+/**
+ * Añade al catálogo las cartas de tools/cartas-extra.json que RiftHunt todavía no tiene
+ * (una promo recién salida, como la Akali del bundle Gift of the Rift). Cuando RiftHunt la
+ * añade con el mismo id, la suya manda y la de aquí se ignora: hay que quitarla del fichero.
+ * Devuelve el mapeo fijo de cada carta añadida, que no pasa por mapearGrupo: el mapeo
+ * automático la emparejaría con cualquier producto que se llame igual.
+ */
+function anadirCartasExtra(cartasPorId: Map<string, Carta>): Map<string, Mapeo> {
+  const fijos = new Map<string, Mapeo>();
+  if (!existsSync(EXTRA)) return fijos;
+  const extras = JSON.parse(readFileSync(EXTRA, 'utf8')) as CartaExtra[];
+  for (const e of extras) {
+    if (cartasPorId.has(e.cardId)) {
+      console.log(`carta a mano ${e.cardId}: RiftHunt ya la trae, quitala de tools/cartas-extra.json`);
+      continue;
+    }
+    const base = cartasPorId.get(e.base);
+    if (!base) throw new Error(`carta a mano ${e.cardId}: no existe la carta base ${e.base}`);
+    cartasPorId.set(e.cardId, {
+      ...base,
+      cardId: e.cardId,
+      riftboundId: e.cardId.toLowerCase(),
+      name: e.name,
+      rarity: e.rarity ?? base.rarity,
+      alt: e.alt ?? base.alt,
+      signature: false,
+      overnumbered: false,
+      artist: e.artist ?? null,
+      imgUrl: e.imgUrl ?? '',
+      flavour: null,
+    });
+    fijos.set(e.cardId, {
+      idProduct: e.idProduct,
+      confianza: e.idProduct ? 'alta' : 'sin-mapear',
+      motivo: e.motivo,
+      candidatos: e.idProduct ? [e.idProduct] : [],
+    });
+    console.log(`carta a mano ${e.cardId} (${e.name}) -> Cardmarket ${e.idProduct ?? 'sin producto'}`);
+  }
+  return fijos;
+}
+
 // ------------------------------------------------------- principal
 
 async function main(): Promise<void> {
@@ -532,12 +599,17 @@ async function main(): Promise<void> {
       alt: !!c.alt,
       signature: !!c.sig,
       overnumbered: !!c.over,
+      ...(c.finishes?.length === 1 && c.finishes[0] === 'foil' ? { soloFoil: true as const } : {}),
     });
   }
+
+  // Cartas que RiftHunt aún no trae, añadidas a mano con su producto de Cardmarket fijo.
+  const mapeosFijos = anadirCartasExtra(cartasPorId);
 
   // Agrupa por set y nombre normalizado: ese grupo se mapea en bloque (ver mapearGrupo).
   const grupos = new Map<string, Carta[]>();
   for (const carta of cartasPorId.values()) {
+    if (mapeosFijos.has(carta.cardId)) continue;
     const clave = carta.set + '|' + normalizar(carta.name);
     let g = grupos.get(clave);
     if (!g) {
@@ -554,6 +626,7 @@ async function main(): Promise<void> {
       mapeos.set(cardId, m);
     }
   }
+  for (const [cardId, m] of mapeosFijos) mapeos.set(cardId, m);
 
   const resumen: Record<string, number> = {};
   for (const m of mapeos.values()) resumen[m.confianza] = (resumen[m.confianza] ?? 0) + 1;

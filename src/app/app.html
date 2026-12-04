@@ -1,1 +1,7 @@
 <router-outlet />
+@if (actualizacion.lista()) {
+  <div class="version-nueva" role="status">
+    <span>Hay una versión nueva de la app.</span>
+    <button type="button" (click)="actualizacion.aplicar()">Actualizar</button>
+  </div>
+}

@@ -11,6 +11,7 @@ interface RawPrice {
   avg7: number | null;
   'trend-foil': number | null;
   'low-foil': number | null;
+  'avg7-foil'?: number | null;
 }
 
 // Cardmarket usa 0 para "sin datos": se convierte a null para no valorar cartas a 0 €.
@@ -32,6 +33,7 @@ export default async () => {
         avg7: clean(p.avg7),
         trendFoil: clean(p['trend-foil']),
         lowFoil: clean(p['low-foil']),
+        avg7Foil: clean(p['avg7-foil']),
       },
     ]),
   );
