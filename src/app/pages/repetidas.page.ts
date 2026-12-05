@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CatalogService } from '../core/catalog.service';
 import { CollectionService } from '../core/collection.service';
+import { DOMINIOS, colorDominio } from '../core/dominios';
 import { IntercambiablesService } from '../core/intercambiables.service';
 import {
   MINIMO_REPETIDA,
@@ -11,11 +12,15 @@ import {
   repetidas,
   valorSobrante,
 } from '../core/repetidas';
+import { TraduccionService } from '../core/traduccion.service';
 import { ValuationService } from '../core/valuation.service';
 import { CabeceraComponent } from '../ui/cabecera.component';
 import { EurPipe, ThumbPipe } from '../ui/pipes';
 
 type Filtro = 'todas' | TipoRepetida;
+
+/** Los seis dominios y las incoloras (campos de batalla, algún equipo), en el orden del juego. */
+const COLORES = [...DOMINIOS, 'Colorless'] as const;
 
 interface Fila extends Repetida {
   valor: number;
@@ -86,6 +91,22 @@ interface Fila extends Repetida {
             </button>
           }
         </div>
+        <div class="colores" role="group" aria-label="Color">
+          @for (d of colores(); track d.id) {
+            <button
+              type="button"
+              class="chip-dominio"
+              [style.--dom]="d.color"
+              [class.activo]="dominio() === d.id"
+              [class.sin-cartas]="!d.n"
+              [attr.aria-pressed]="dominio() === d.id"
+              [disabled]="!d.n && dominio() !== d.id"
+              (click)="dominio.set(dominio() === d.id ? '' : d.id)"
+            >
+              {{ d.nombre }} <span class="n">{{ d.n }}</span>
+            </button>
+          }
+        </div>
         <label class="casilla">
           <input
             type="checkbox"
@@ -108,7 +129,8 @@ interface Fila extends Repetida {
       } @else if (!filas().length) {
         <div class="vacio">
           @if (todas().length) {
-            <p>No tienes repetidas de este tipo.</p>
+            <p>No tienes repetidas con estos filtros.</p>
+            <button type="button" class="secondary" (click)="quitarFiltros()">Quitar filtros</button>
           } @else {
             <p>No tienes cartas repetidas.</p>
             <p class="muted">
@@ -211,10 +233,37 @@ interface Fila extends Repetida {
       border-color: var(--accent);
       color: var(--accent);
     }
-    .filtros .n {
+    .filtros .n,
+    .colores .n {
       margin-left: 2px;
       font-variant-numeric: tabular-nums;
       opacity: 0.8;
+    }
+    /* Filtro de color: las píldoras de dominio de toda la app, pulsables. */
+    .colores {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex-basis: 100%;
+    }
+    .colores button {
+      box-shadow: none;
+      cursor: pointer;
+      opacity: 0.75;
+      transition:
+        opacity 0.15s ease,
+        box-shadow 0.15s ease;
+    }
+    .colores button:hover:not(:disabled) {
+      filter: none;
+      opacity: 1;
+    }
+    .colores button.activo {
+      opacity: 1;
+      box-shadow: 0 0 0 2px var(--dom), 0 0 12px color-mix(in srgb, var(--dom) 45%, transparent);
+    }
+    .colores button.sin-cartas {
+      opacity: 0.35;
     }
     .casilla {
       display: flex;
@@ -341,8 +390,12 @@ export class RepetidasPage implements OnInit {
   private readonly catalog = inject(CatalogService);
   private readonly valuation = inject(ValuationService);
 
+  private readonly t = inject(TraduccionService);
+
   protected readonly minimo = MINIMO_REPETIDA;
   protected readonly filtro = signal<Filtro>('todas');
+  /** Dominio elegido ('' = todos). Las cartas de dos dominios salen en los dos. */
+  protected readonly dominio = signal('');
   protected readonly porVersion = signal(false);
   protected readonly copiado = signal(false);
 
@@ -361,13 +414,32 @@ export class RepetidasPage implements OnInit {
     );
   });
 
-  protected readonly filas = computed(() => {
+  private delTipo(lista: Fila[]): Fila[] {
     const f = this.filtro();
-    return f === 'todas' ? this.todas() : this.todas().filter((r) => r.tipo === f);
+    return f === 'todas' ? lista : lista.filter((r) => r.tipo === f);
+  }
+
+  private delColor(lista: Fila[]): Fila[] {
+    const d = this.dominio();
+    return d ? lista.filter((r) => dominiosDe(r).includes(d)) : lista;
+  }
+
+  protected readonly filas = computed(() => this.delColor(this.delTipo(this.todas())));
+
+  /** Píldoras de color: cuántas hay de cada uno con el filtro de tipo puesto. */
+  protected readonly colores = computed(() => {
+    const lista = this.delTipo(this.todas());
+    return COLORES.map((id) => ({
+      id: id as string,
+      nombre: this.t.etiqueta(id),
+      color: colorDominio(id),
+      n: lista.filter((r) => dominiosDe(r).includes(id)).length,
+    }));
   });
 
+  /** Píldoras de tipo: cuántas hay de cada uno con el filtro de color puesto. */
   protected readonly filtros = computed(() => {
-    const todas = this.todas();
+    const todas = this.delColor(this.todas());
     const n = (t: TipoRepetida) => todas.filter((r) => r.tipo === t).length;
     return [
       { id: 'todas' as Filtro, nombre: 'Todas', n: todas.length },
@@ -397,6 +469,11 @@ export class RepetidasPage implements OnInit {
     void this.intercambiables.load();
   }
 
+  protected quitarFiltros(): void {
+    this.filtro.set('todas');
+    this.dominio.set('');
+  }
+
   /** Marca o desmarca "Para cambiar" en todas las versiones de la fila a la vez. */
   protected alternarCambio(f: Fila): void {
     for (const v of f.versiones) {
@@ -416,4 +493,10 @@ export class RepetidasPage implements OnInit {
       this.copiado.set(false);
     }
   }
+}
+
+/** Dominios de una repetida: los de su carta, o "Colorless" si no tiene ninguno. */
+function dominiosDe(r: Repetida): readonly string[] {
+  const d = r.versiones[0].card.domains;
+  return d.length ? d : ['Colorless'];
 }
