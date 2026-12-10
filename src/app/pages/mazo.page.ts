@@ -27,12 +27,22 @@ import { MazosService } from '../core/mazos.service';
 import { TraduccionService } from '../core/traduccion.service';
 import { ValuationService } from '../core/valuation.service';
 import { WishlistService } from '../core/wishlist.service';
+import {
+  ListasDeseosService,
+  MAX_NOMBRE_LISTA,
+  PRINCIPAL,
+  guardarListaActiva,
+  leerListaActiva,
+} from '../core/listas-deseos.service';
 import { EurPipe, ThumbPipe } from '../ui/pipes';
 
 /** Qué se está añadiendo desde el buscador. */
 type Destino = 'leyenda' | 'campeon' | 'principal' | 'runas' | 'campos' | 'banquillo';
 
 const POR_PAGINA = 48;
+
+/** Opción "+ Nueva lista…" del selector de lista de deseos. */
+const NUEVA_LISTA = '__nueva';
 
 type Vista = 'lista' | 'cartas';
 const CLAVE_VISTA = 'riftbound-mazo-vista';
@@ -471,11 +481,57 @@ interface GrupoFaltan {
                     }
                   </ul>
                 }
-                <button type="button" class="secondary" (click)="aDeseos()">
-                  Añadir lo que falta a la lista de deseos
-                </button>
-                @if (enviado()) {
-                  <p class="ok">Añadido a tu lista de deseos.</p>
+                <!-- A qué lista de deseos va lo que falta: la principal, una tuya o una nueva. -->
+                <div class="a-deseos">
+                  <label class="destino">
+                    <span>Añadir lo que falta a</span>
+                    <select
+                      aria-label="Lista de deseos"
+                      [value]="destinoDeseos()"
+                      (change)="elegirDestinoDeseos($event)"
+                    >
+                      <option [value]="principal" [selected]="destinoDeseos() === principal">
+                        Lista principal
+                      </option>
+                      @for (l of listas.listas(); track l.id) {
+                        <option [value]="l.id" [selected]="destinoDeseos() === l.id">
+                          {{ l.nombre }}
+                        </option>
+                      }
+                      <option [value]="nueva" [selected]="destinoDeseos() === nueva">
+                        + Nueva lista…
+                      </option>
+                    </select>
+                  </label>
+                  @if (destinoDeseos() === nueva) {
+                    <input
+                      class="nombre-lista"
+                      type="text"
+                      [maxLength]="maxNombreLista"
+                      placeholder="Nombre de la lista (p. ej. el del mazo)"
+                      aria-label="Nombre de la nueva lista"
+                      [value]="nombreListaNueva()"
+                      (input)="nombreListaNueva.set($any($event.target).value)"
+                      (keydown.enter)="aDeseos()"
+                    />
+                  }
+                  <button
+                    type="button"
+                    class="secondary"
+                    [disabled]="destinoDeseos() === nueva && !nombreListaNueva().trim()"
+                    (click)="aDeseos()"
+                  >
+                    Añadir
+                  </button>
+                </div>
+                @if (listas.error()) {
+                  <p class="error" role="alert">{{ listas.error() }}</p>
+                }
+                @if (enviado(); as nombre) {
+                  <p class="ok">
+                    Añadido a «{{ nombre }}».
+                    <a routerLink="/deseos">Ver la lista</a>
+                  </p>
                 }
               }
             </section>
@@ -1098,6 +1154,31 @@ interface GrupoFaltan {
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* Selector de lista de deseos y botón, en una línea que se parte si no cabe. */
+    .a-deseos {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .destino {
+      display: grid;
+      gap: 4px;
+      flex: 1 1 180px;
+      min-width: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .destino select,
+    .nombre-lista {
+      width: 100%;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+    .nombre-lista {
+      flex: 1 1 180px;
+      min-width: 0;
+    }
     .precio-falta {
       color: var(--muted);
       font-size: 0.8rem;
@@ -1222,7 +1303,17 @@ export class MazoPage {
   protected readonly vista = signal<Vista>(leerVista());
   protected readonly texto = signal('');
   protected readonly limite = signal(POR_PAGINA);
-  protected readonly enviado = signal(false);
+  /** Nombre de la lista a la que se acaba de añadir lo que falta (null = nada aún). */
+  protected readonly enviado = signal<string | null>(null);
+
+  // A qué lista de deseos va lo que falta.
+  protected readonly listas = inject(ListasDeseosService);
+  protected readonly principal = PRINCIPAL;
+  protected readonly nueva = NUEVA_LISTA;
+  protected readonly maxNombreLista = MAX_NOMBRE_LISTA;
+  /** Por defecto, la última lista usada (en Deseos o desde otro mazo). */
+  protected readonly destinoDeseos = signal(leerListaActiva());
+  protected readonly nombreListaNueva = signal('');
 
   protected readonly porPagina = POR_PAGINA;
   protected readonly tamanoRunas = TAMANO_RUNAS;
@@ -1233,6 +1324,7 @@ export class MazoPage {
   constructor() {
     void this.mazos.load();
     void this.wish.load();
+    void this.listas.load();
     // Con la Leyenda ya puesta, se empieza por el mazo principal.
     effect(() => {
       const m = this.mazo();
@@ -1562,7 +1654,7 @@ export class MazoPage {
   }
 
   private guardar(m: Mazo): void {
-    this.enviado.set(false);
+    this.enviado.set(null);
     this.mazos.guardar(m);
   }
 
@@ -1617,16 +1709,49 @@ export class MazoPage {
     return { grupos, cartas: grupos.reduce((s, g) => s + g.cartas, 0), coste, sinPrecio };
   });
 
-  /** Pide en la lista de deseos las copias que te faltan, banquillo incluido (sin bajar lo que ya pedías). */
+  protected elegirDestinoDeseos(ev: Event): void {
+    this.destinoDeseos.set((ev.target as HTMLSelectElement).value);
+    this.enviado.set(null);
+    if (this.destinoDeseos() === NUEVA_LISTA) {
+      // Se propone el nombre del mazo: lo normal es una lista por mazo.
+      this.nombreListaNueva.set(this.mazo()?.nombre ?? '');
+    }
+  }
+
+  /**
+   * Pide en la lista elegida las copias que te faltan, banquillo incluido (sin bajar lo que
+   * ya pedías). Con "Nueva lista…" la crea antes con el nombre escrito.
+   */
   protected aDeseos(): void {
     const m = this.mazo();
     if (!m) return;
+    const pedidos = new Map<string, number>();
     for (const [id, necesito] of cartasDelMazo(m, true)) {
       const q = this.col.qty(id);
-      if (necesito - q.normal - q.foil <= 0) continue;
-      const actual = this.wish.get(id);
-      this.wish.set(id, { ...actual, qty: Math.max(actual?.qty ?? 0, necesito) });
+      if (necesito - q.normal - q.foil > 0) pedidos.set(id, necesito);
     }
-    this.enviado.set(true);
+
+    let destino = this.destinoDeseos();
+    if (destino === NUEVA_LISTA) {
+      const id = this.listas.crear(this.nombreListaNueva());
+      if (!id) return; // sin nombre o sin sitio: el error ya está en pantalla
+      destino = id;
+      this.destinoDeseos.set(id);
+    }
+
+    let nombre = 'Lista principal';
+    if (destino === PRINCIPAL || !this.listas.listas().some((l) => l.id === destino)) {
+      destino = PRINCIPAL;
+      for (const [id, necesito] of pedidos) {
+        const actual = this.wish.get(id);
+        this.wish.set(id, { ...actual, qty: Math.max(actual?.qty ?? 0, necesito) });
+      }
+    } else {
+      nombre = this.listas.listas().find((l) => l.id === destino)!.nombre;
+      this.listas.pedirVarias(destino, pedidos);
+    }
+    // "Ver la lista" abre en Deseos la lista a la que se acaba de añadir.
+    guardarListaActiva(destino);
+    this.enviado.set(nombre);
   }
 }

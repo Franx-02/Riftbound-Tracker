@@ -13,6 +13,27 @@ import { MAX_DESEO, MAX_NOTA, WishEntry, WishlistMap } from './wishlist.service'
  * escritura por cambio.
  */
 
+/** La lista principal de deseos: la de siempre, la que ven Intercambios y el resto. */
+export const PRINCIPAL = 'principal';
+const CLAVE_LISTA = 'riftbound-lista-deseos';
+
+/** La lista que se abre en Deseos (la última que se usó, aquí o desde un mazo). */
+export function leerListaActiva(): string {
+  try {
+    return localStorage.getItem(CLAVE_LISTA) || PRINCIPAL;
+  } catch {
+    return PRINCIPAL;
+  }
+}
+
+export function guardarListaActiva(id: string): void {
+  try {
+    localStorage.setItem(CLAVE_LISTA, id);
+  } catch {
+    // Sin almacenamiento, solo no se recuerda.
+  }
+}
+
 /** Los mismos límites que firestore.rules. */
 export const MAX_LISTAS = 20;
 export const MAX_NOMBRE_LISTA = 60;
@@ -164,6 +185,30 @@ export class ListasDeseosService {
       cartas.set(clave, { ...entry, qty: Math.min(MAX_DESEO, Math.max(1, entry.qty)) });
     } else {
       cartas.delete(clave);
+    }
+    this.cambiar(uid, id, { ...lista, cartas });
+  }
+
+  /**
+   * Pide en una lista varias cartas de una vez (lo que le falta a un mazo): sube cada una
+   * a las copias pedidas sin bajar lo que ya se pedía. Un solo guardado.
+   */
+  pedirVarias(id: string, pedidos: ReadonlyMap<string, number>): void {
+    const lista = this.porId(id);
+    const uid = this.uid();
+    if (!uid || !lista) {
+      this.error.set('Esta lista aún no se ha cargado');
+      return;
+    }
+    const cartas = new Map(lista.cartas);
+    for (const [cardId, qty] of pedidos) {
+      const clave = cardId.toUpperCase();
+      const actual = cartas.get(clave);
+      if (!actual && cartas.size >= MAX_CARTAS_LISTA) {
+        this.error.set(`Una lista admite como mucho ${MAX_CARTAS_LISTA} cartas: no han cabido todas`);
+        break;
+      }
+      cartas.set(clave, { ...actual, qty: Math.min(MAX_DESEO, Math.max(actual?.qty ?? 0, qty)) });
     }
     this.cambiar(uid, id, { ...lista, cartas });
   }

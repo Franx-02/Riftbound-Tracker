@@ -20,29 +20,12 @@ import {
   ListasDeseosService,
   MAX_LISTAS,
   MAX_NOMBRE_LISTA,
+  PRINCIPAL,
+  guardarListaActiva,
+  leerListaActiva,
 } from '../core/listas-deseos.service';
 import { EurPipe, ThumbPipe } from '../ui/pipes';
 import { CabeceraComponent } from '../ui/cabecera.component';
-
-/** La lista principal de deseos: la de siempre, la que ven Intercambios y el resto. */
-const PRINCIPAL = 'principal';
-const CLAVE_LISTA = 'riftbound-lista-deseos';
-
-function leerListaActiva(): string {
-  try {
-    return localStorage.getItem(CLAVE_LISTA) || PRINCIPAL;
-  } catch {
-    return PRINCIPAL;
-  }
-}
-
-function guardarListaActiva(id: string): void {
-  try {
-    localStorage.setItem(CLAVE_LISTA, id);
-  } catch {
-    // Sin almacenamiento, solo no se recuerda.
-  }
-}
 
 interface Fila {
   cardId: string;

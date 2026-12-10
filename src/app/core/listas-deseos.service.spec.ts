@@ -61,6 +61,23 @@ describe('ListasDeseosService (modo demo)', () => {
     expect(listas.crear('Una más')).toBeNull();
   });
 
+  it('pide varias cartas de una vez sin bajar lo que ya se pedía', async () => {
+    const id = listas.crear('Mazo')!;
+    listas.vista(id).add('OGN-001');
+    listas.vista(id).adjust('OGN-001', 3); // ya pedía 4
+    listas.pedirVarias(
+      id,
+      new Map([
+        ['OGN-001', 2],
+        ['ogn-002', 3],
+      ]),
+    );
+    await listas.flush();
+    const otra = await nuevaInstancia();
+    expect(otra.vista(id).get('OGN-001')?.qty).toBe(4);
+    expect(otra.vista(id).get('OGN-002')?.qty).toBe(3);
+  });
+
   it('bajar las copias a 0 quita la carta de la lista', () => {
     const id = listas.crear('X')!;
     const v = listas.vista(id);
