@@ -53,6 +53,18 @@ export const EMBLEMA_SET: Record<string, string> = {
   JDG: ESTRELLA,
 };
 
+/**
+ * Icono oficial de cada set: su arte de presentación, recortado en cuadrado y guardado en
+ * public/sets por tools/iconos-sets.mts. Los sets sin él usan su emblema (EMBLEMA_SET).
+ */
+export const IMAGEN_SET: Record<string, string> = {
+  OGN: '/sets/OGN.webp',
+  SFD: '/sets/SFD.webp',
+  UNL: '/sets/UNL.webp',
+  VEN: '/sets/VEN.webp',
+  RAD: '/sets/RAD.webp',
+};
+
 export function emblemaSet(setId: string): string {
   return EMBLEMA_SET[setId] ?? ESTRELLA;
 }

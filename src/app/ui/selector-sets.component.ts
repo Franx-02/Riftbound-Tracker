@@ -1,6 +1,13 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { CatalogService } from '../core/catalog.service';
-import { EMBLEMA_TODOS, colorSet, emblemaSet, esSetPrincipal, nombreCortoSet } from '../core/sets';
+import {
+  EMBLEMA_TODOS,
+  IMAGEN_SET,
+  colorSet,
+  emblemaSet,
+  esSetPrincipal,
+  nombreCortoSet,
+} from '../core/sets';
 
 /** Cuántas cartas de un set tienes de cuántas (en Colección). */
 export interface ProgresoSet {
@@ -13,6 +20,8 @@ interface TarjetaSet {
   nombre: string;
   color: string;
   emblema: string;
+  /** Icono oficial del set, si lo hay. */
+  imagen: string | null;
   texto: string;
   /** Porcentaje completado, solo en Colección. */
   pct: number | null;
@@ -61,7 +70,11 @@ interface TarjetaSet {
           [title]="s.nombre"
           (click)="elegir.emit(elegido() === s.id ? '' : s.id)"
         >
-          <svg class="emblema" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="s.emblema" /></svg>
+          @if (s.imagen) {
+            <img class="icono" [src]="s.imagen" alt="" width="40" height="40" decoding="async" />
+          } @else {
+            <svg class="emblema" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="s.emblema" /></svg>
+          }
           <span class="codigo">{{ s.id }}</span>
           <span class="cuenta">{{ s.texto }}</span>
           @if (s.pct !== null) {
@@ -130,6 +143,16 @@ interface TarjetaSet {
       stroke-linecap: round;
       stroke-linejoin: round;
       filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 70%, transparent));
+    }
+    /* Icono oficial del set: su arte en un círculo con el color del set alrededor. */
+    .icono {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid color-mix(in srgb, var(--c) 70%, #fff);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent);
+      background: var(--surface-2);
     }
     .codigo {
       font-family: var(--fuente-marca);
@@ -240,6 +263,7 @@ export class SelectorSetsComponent {
         nombre: nombreCortoSet(s.name),
         color: colorSet(s.id),
         emblema: emblemaSet(s.id),
+        imagen: IMAGEN_SET[s.id] ?? null,
         texto: p ? `${p.tengo}/${p.total}` : `${total}`,
         pct: p ? pct(p) : null,
         principal: esSetPrincipal(s),
