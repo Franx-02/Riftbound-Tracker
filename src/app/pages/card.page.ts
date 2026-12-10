@@ -415,15 +415,24 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
             [attr.aria-label]="c.name + ' en grande'"
             (click)="cerrarZoom()"
           >
-            <img
-              class="zoom-img"
-              [class.ampliada]="ampliada()"
-              [style.transform-origin]="origen()"
-              [src]="c.imgUrl"
-              [alt]="c.name"
-              (click)="alternarAmpliar($event)"
-              (pointermove)="moverZoom($event)"
-            />
+            <!-- La misma inclinación con brillo que en la ficha (y arcoíris si es foil). Al
+                 acercarla se queda quieta, para recorrerla sin que gire. -->
+            <div
+              class="zoom-marco"
+              [class.quieta]="ampliada()"
+              [appInclinar]="12"
+              [holo]="col.qty(c.cardId).foil > 0"
+            >
+              <img
+                class="zoom-img"
+                [class.ampliada]="ampliada()"
+                [style.transform-origin]="origen()"
+                [src]="c.imgUrl"
+                [alt]="c.name"
+                (click)="alternarAmpliar($event)"
+                (pointermove)="moverZoom($event)"
+              />
+            </div>
             <button type="button" class="cerrar-zoom" aria-label="Cerrar" (click)="cerrarZoom()">
               ×
             </button>
@@ -799,11 +808,33 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
         opacity: 0;
       }
     }
+    /* Envoltorio de la carta ampliada: lleva la inclinación (appInclinar) para que no
+       choque con el scale del zoom, que va en la imagen. */
+    .zoom-marco {
+      display: block;
+      border-radius: 22px;
+      box-shadow: 0 30px 80px rgb(0 0 0 / 70%);
+      animation: zoom-carta 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    @keyframes zoom-carta {
+      from {
+        opacity: 0;
+        scale: 0.9;
+      }
+    }
+    /* Acercada, quieta y sin brillos: se recorre con el ratón. */
+    .zoom-marco.quieta {
+      transform: none;
+    }
+    .zoom-marco.quieta::before,
+    .zoom-marco.quieta::after {
+      opacity: 0;
+    }
     .zoom-img {
+      display: block;
       max-width: 94vw;
       max-height: 90dvh;
       border-radius: 22px;
-      box-shadow: 0 30px 80px rgb(0 0 0 / 70%);
       cursor: zoom-in;
       transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
