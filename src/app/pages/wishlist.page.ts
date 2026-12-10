@@ -14,6 +14,7 @@ import {
   faltan,
   quienTiene,
 } from '../core/wishlist.service';
+import { URL_WANTS_CARDMARKET, tandasCardmarket } from '../core/cardmarket';
 import { EurPipe, ThumbPipe } from '../ui/pipes';
 import { CabeceraComponent } from '../ui/cabecera.component';
 
@@ -63,6 +64,43 @@ interface Fila {
           <span class="cifra-numero">{{ resumen().copias }}</span>
         </div>
       </section>
+
+      @if (tandas().length) {
+        <!-- Cardmarket no deja sincronizar (API cerrada, nada de scraping): se copia y se pega. -->
+        <section class="cardmarket" aria-label="Llevar a Cardmarket">
+          <div class="cardmarket-texto">
+            <strong>Llevar a Cardmarket</strong>
+            <span class="muted">
+              Copia lo que te falta y pégalo en "Mis wants" de Cardmarket, con el botón verde
+              "Add".
+              @if (tandas().length > 1) {
+                Cardmarket acepta 100 cartas de una vez: pégalas por tandas.
+              }
+            </span>
+          </div>
+          <div class="cardmarket-botones">
+            @for (tanda of tandas(); track $index) {
+              <button type="button" (click)="copiarTanda($index)">
+                @if (copiada() === $index) {
+                  Copiada
+                } @else if (tandas().length > 1) {
+                  Copiar tanda {{ $index + 1 }} ({{ tanda.length }})
+                } @else {
+                  Copiar para Cardmarket
+                }
+              </button>
+            }
+            <a
+              class="boton-enlace"
+              [href]="urlWants"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Abrir mis wants ↗
+            </a>
+          </div>
+        </section>
+      }
 
       <section class="anadir">
         <label for="buscar-deseo">Añadir una carta</label>
@@ -240,6 +278,46 @@ interface Fila {
     .etiqueta {
       font-size: 0.8rem;
       color: var(--muted);
+    }
+    .cardmarket {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      padding: 12px 16px;
+      border-radius: var(--radio);
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .cardmarket-texto {
+      display: grid;
+      gap: 2px;
+      flex: 1 1 280px;
+      font-size: 0.9rem;
+    }
+    .cardmarket-texto .muted {
+      font-size: 0.85rem;
+    }
+    .cardmarket-botones {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .boton-enlace {
+      padding: 9px 14px;
+      border-radius: var(--radio-s);
+      border: 1px solid var(--border-claro);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .boton-enlace:hover {
+      border-color: var(--accent);
+      color: var(--text);
     }
     .anadir {
       display: grid;
@@ -474,6 +552,31 @@ export class WishlistPage implements OnInit {
     // Si nada de lo que falta tiene precio, no se enseña 0 €: sería mentir.
     return { coste: conPrecio || !copias ? coste : null, copias, sinPrecio };
   });
+
+  protected readonly urlWants = URL_WANTS_CARDMARKET;
+  /** Índice de la tanda recién copiada, para el "Copiada" del botón. */
+  protected readonly copiada = signal<number | null>(null);
+
+  /** Lo que falta, en el formato de pegar de Cardmarket y en tandas de 100. */
+  protected readonly tandas = computed(() =>
+    tandasCardmarket(
+      this.filas().flatMap((f) => (f.card && f.faltan ? [{ card: f.card, copias: f.faltan }] : [])),
+    ),
+  );
+
+  protected async copiarTanda(i: number): Promise<void> {
+    const tanda = this.tandas()[i];
+    if (!tanda) return;
+    try {
+      await navigator.clipboard.writeText(tanda.join('\n'));
+      this.copiada.set(i);
+      setTimeout(() => {
+        if (this.copiada() === i) this.copiada.set(null);
+      }, 2000);
+    } catch {
+      this.copiada.set(null);
+    }
+  }
 
   /** Los demás usuarios, sin uno mismo. */
   protected readonly otros = computed(() =>
