@@ -103,6 +103,51 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
               }
             </header>
 
+            <!-- El texto de la carta, lo primero: se lee sin bajar. -->
+            @if (c.text) {
+              <section class="bloque texto-carta">
+                <h2>
+                  Texto
+                  <span class="idiomas" role="group" aria-label="Idioma del texto">
+                    <button
+                      type="button"
+                      [class.activo]="t.idioma() === 'es'"
+                      [attr.aria-pressed]="t.idioma() === 'es'"
+                      (click)="t.idioma.set('es')"
+                    >
+                      ES
+                    </button>
+                    <button
+                      type="button"
+                      [class.activo]="t.idioma() === 'en'"
+                      [attr.aria-pressed]="t.idioma() === 'en'"
+                      (click)="t.idioma.set('en')"
+                    >
+                      EN
+                    </button>
+                  </span>
+                </h2>
+                @if (reglas().sinTraducir) {
+                  <p class="sin-traducir">
+                    Esta carta aún no está traducida: se muestra en inglés.
+                  </p>
+                }
+                <app-rules-text [text]="reglas().valor" [attr.lang]="idiomaReglas()" />
+                @if (c.flavour) {
+                  <p
+                    class="flavour"
+                    [attr.lang]="ambientacion().sinTraducir || t.idioma() === 'en' ? 'en' : 'es'"
+                  >
+                    {{ ambientacion().valor }}
+                  </p>
+                }
+              </section>
+            }
+
+            @if (c.artist) {
+              <p class="muted nota">Ilustración: {{ c.artist }}</p>
+            }
+
             <section class="bloque">
               <h2>Mis copias</h2>
               @if (col.editable()) {
@@ -343,49 +388,6 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
               }
             </section>
 
-            @if (c.text) {
-              <section class="bloque">
-                <h2>
-                  Texto
-                  <span class="idiomas" role="group" aria-label="Idioma del texto">
-                    <button
-                      type="button"
-                      [class.activo]="t.idioma() === 'es'"
-                      [attr.aria-pressed]="t.idioma() === 'es'"
-                      (click)="t.idioma.set('es')"
-                    >
-                      ES
-                    </button>
-                    <button
-                      type="button"
-                      [class.activo]="t.idioma() === 'en'"
-                      [attr.aria-pressed]="t.idioma() === 'en'"
-                      (click)="t.idioma.set('en')"
-                    >
-                      EN
-                    </button>
-                  </span>
-                </h2>
-                @if (reglas().sinTraducir) {
-                  <p class="sin-traducir">
-                    Esta carta aún no está traducida: se muestra en inglés.
-                  </p>
-                }
-                <app-rules-text [text]="reglas().valor" [attr.lang]="idiomaReglas()" />
-                @if (c.flavour) {
-                  <p
-                    class="flavour"
-                    [attr.lang]="ambientacion().sinTraducir || t.idioma() === 'en' ? 'en' : 'es'"
-                  >
-                    {{ ambientacion().valor }}
-                  </p>
-                }
-              </section>
-            }
-
-            @if (c.artist) {
-              <p class="muted nota">Ilustración: {{ c.artist }}</p>
-            }
           </div>
         </article>
       }
@@ -455,6 +457,10 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
       position: sticky;
       top: 72px;
       align-self: start;
+      /* La carta entera cabe en la pantalla sin bajar: nunca más alta que lo que queda
+         libre (proporción 744 × 1039 de las cartas). */
+      width: min(100%, calc((100dvh - 120px) * 744 / 1039));
+      justify-self: center;
       border-radius: 18px;
       animation: aparecer-carta 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     }

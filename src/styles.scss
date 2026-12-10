@@ -395,9 +395,10 @@ input[type='file']::file-selector-button {
   transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
   /* Sin preserve-3d: con él, los botones de encima de la carta y los brillos compartían el
      mismo plano 3D y, al inclinarse, se pisaban unos a otros (parpadeo). */
-  /* Misma transición al entrar, moverse y salir: con una corta solo durante el hover, la
-     carta saltaba de golpe al ángulo del puntero nada más entrar. */
-  transition: transform 0.25s ease-out;
+  /* Sin transición: la directiva ya mueve la inclinación poco a poco en cada fotograma
+     (rápida al seguir al puntero, lenta al volver). Una transición encima se cortaba a
+     medias con cada movimiento y la carta daba tirones. */
+  will-change: transform;
 }
 .inclinable::after {
   content: '';
@@ -406,7 +407,6 @@ input[type='file']::file-selector-button {
   border-radius: inherit;
   pointer-events: none;
   opacity: var(--brillo);
-  transition: opacity 0.3s ease;
   background: radial-gradient(
     circle at var(--mx) var(--my),
     rgb(255 255 255 / 0.28),
@@ -439,9 +439,6 @@ input[type='file']::file-selector-button {
   );
   background-size: 250% 250%;
   background-position: var(--mx) var(--my);
-  transition:
-    opacity 0.3s ease,
-    background-position 0.25s ease-out;
 }
 
 /* Entrada: los hijos de .entrada aparecen subiendo un poco. Corta a propósito: con el
