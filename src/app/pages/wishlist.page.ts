@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { CatalogCard, CatalogService } from '../core/catalog.service';
@@ -15,8 +15,34 @@ import {
   quienTiene,
 } from '../core/wishlist.service';
 import { URL_WANTS_CARDMARKET, tandasCardmarket } from '../core/cardmarket';
+import {
+  ListaActiva,
+  ListasDeseosService,
+  MAX_LISTAS,
+  MAX_NOMBRE_LISTA,
+} from '../core/listas-deseos.service';
 import { EurPipe, ThumbPipe } from '../ui/pipes';
 import { CabeceraComponent } from '../ui/cabecera.component';
+
+/** La lista principal de deseos: la de siempre, la que ven Intercambios y el resto. */
+const PRINCIPAL = 'principal';
+const CLAVE_LISTA = 'riftbound-lista-deseos';
+
+function leerListaActiva(): string {
+  try {
+    return localStorage.getItem(CLAVE_LISTA) || PRINCIPAL;
+  } catch {
+    return PRINCIPAL;
+  }
+}
+
+function guardarListaActiva(id: string): void {
+  try {
+    localStorage.setItem(CLAVE_LISTA, id);
+  } catch {
+    // Sin almacenamiento, solo no se recuerda.
+  }
+}
 
 interface Fila {
   cardId: string;
@@ -40,8 +66,64 @@ interface Fila {
         subtitulo="Lo que quieres, cuánto cuesta lo que falta y quién del grupo lo tiene."
       />
 
-      @if (wish.error()) {
-        <p class="error" role="alert">{{ wish.error() }}</p>
+      <!-- Listas de deseos: la principal (la que ven Intercambios y el resto) y las tuyas. -->
+      <nav class="listas" aria-label="Listas de deseos">
+        <button
+          type="button"
+          class="pestana"
+          [class.activa]="activa() === PRINCIPAL"
+          [attr.aria-pressed]="activa() === PRINCIPAL"
+          (click)="activa.set(PRINCIPAL)"
+        >
+          Principal <span class="n">{{ wish.entries().size }}</span>
+        </button>
+        @for (l of listas.listas(); track l.id) {
+          <button
+            type="button"
+            class="pestana"
+            [class.activa]="activa() === l.id"
+            [attr.aria-pressed]="activa() === l.id"
+            (click)="activa.set(l.id)"
+          >
+            {{ l.nombre }} <span class="n">{{ l.cartas.size }}</span>
+          </button>
+        }
+        @if (creando()) {
+          <form class="nueva" (submit)="crearLista($event)">
+            <input
+              #nombreLista
+              type="text"
+              [maxLength]="maxNombreLista"
+              placeholder="Nombre de la lista"
+              aria-label="Nombre de la nueva lista"
+              (input)="nombreNueva.set($any($event.target).value)"
+              (keydown.escape)="creando.set(false)"
+            />
+            <button type="submit" [disabled]="!nombreNueva().trim()">Crear</button>
+            <button type="button" class="secondary" (click)="creando.set(false)">Cancelar</button>
+          </form>
+        } @else {
+          <button
+            type="button"
+            class="secondary nueva-lista"
+            [disabled]="!listas.lista() || listas.listas().length >= maxListas"
+            (click)="empezarLista()"
+          >
+            + Nueva lista
+          </button>
+        }
+        @if (activa() !== PRINCIPAL) {
+          <button type="button" class="secondary borrar-lista" (click)="borrarLista()">
+            Borrar esta lista
+          </button>
+        }
+      </nav>
+      @if (listas.error()) {
+        <p class="error" role="alert">{{ listas.error() }}</p>
+      }
+
+      @if (lista().error()) {
+        <p class="error" role="alert">{{ lista().error() }}</p>
       }
 
       <section class="cifras" aria-label="Resumen">
@@ -133,7 +215,7 @@ interface Fila {
                 <span class="resultado-nombre">
                   {{ c.name }} <span class="muted">· {{ c.cardId }} · {{ c.setName }}</span>
                 </span>
-                @if (wish.get(c.cardId)) {
+                @if (lista().get(c.cardId)) {
                   <span class="en-lista">En la lista ✓</span>
                 } @else {
                   <button type="button" class="secondary" (click)="anadir(c.cardId)">Añadir</button>
@@ -175,7 +257,7 @@ interface Fila {
         </section>
       }
 
-      @if (wish.loading()) {
+      @if (lista().loading()) {
         <p class="muted">Cargando tu lista…</p>
       } @else if (!filas().length) {
         <div class="vacio">
@@ -226,7 +308,7 @@ interface Fila {
                   [maxLength]="maxNota"
                   placeholder="Nota (foil, idioma, para qué mazo…)"
                   [value]="f.entry.nota ?? ''"
-                  (change)="wish.setNota(f.cardId, $any($event.target).value)"
+                  (change)="lista().setNota(f.cardId, $any($event.target).value)"
                 />
                 @if (buscado()) {
                   <div class="poseedores">
@@ -247,7 +329,7 @@ interface Fila {
                     type="button"
                     class="paso"
                     [attr.aria-label]="'Querer una copia menos de ' + (f.card?.name ?? f.cardId)"
-                    (click)="wish.adjust(f.cardId, -1)"
+                    (click)="lista().adjust(f.cardId, -1)"
                   >
                     −
                   </button>
@@ -257,12 +339,12 @@ interface Fila {
                     class="paso"
                     [disabled]="f.entry.qty >= maxDeseo"
                     [attr.aria-label]="'Querer una copia más de ' + (f.card?.name ?? f.cardId)"
-                    (click)="wish.adjust(f.cardId, 1)"
+                    (click)="lista().adjust(f.cardId, 1)"
                   >
                     +
                   </button>
                 </div>
-                <button type="button" class="secondary quitar" (click)="wish.remove(f.cardId)">
+                <button type="button" class="secondary quitar" (click)="lista().remove(f.cardId)">
                   Quitar
                 </button>
               </div>
@@ -284,6 +366,57 @@ interface Fila {
     .etiqueta {
       font-size: 0.8rem;
       color: var(--muted);
+    }
+    /* Pestañas de listas: una píldora por lista, la activa en dorado. */
+    .listas {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .pestana {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border-claro);
+      color: var(--muted);
+      box-shadow: none;
+      font-size: 0.85rem;
+    }
+    .pestana.activa {
+      background: var(--accent-suave);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .pestana .n {
+      margin-left: 2px;
+      opacity: 0.8;
+      font-variant-numeric: tabular-nums;
+    }
+    .nueva-lista,
+    .borrar-lista {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+    }
+    .borrar-lista {
+      margin-left: auto;
+      color: var(--error);
+    }
+    .nueva {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .nueva input {
+      width: 220px;
+      max-width: 100%;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+    .nueva button {
+      padding: 6px 12px;
+      font-size: 0.85rem;
     }
     .cardmarket {
       display: flex;
@@ -507,8 +640,60 @@ export class WishlistPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly valuation = inject(ValuationService);
 
+  protected readonly listas = inject(ListasDeseosService);
+
   protected readonly maxDeseo = MAX_DESEO;
   protected readonly maxNota = MAX_NOTA;
+  protected readonly maxNombreLista = MAX_NOMBRE_LISTA;
+  protected readonly maxListas = MAX_LISTAS;
+  protected readonly PRINCIPAL = PRINCIPAL;
+
+  /** Lista que se está viendo: la principal o el id de una extra. Se recuerda. */
+  protected readonly activa = signal(leerListaActiva());
+  protected readonly creando = signal(false);
+  protected readonly nombreNueva = signal('');
+
+  /** La lista activa, sea la principal o una extra: la página trabaja siempre con esta. */
+  protected readonly lista = computed<ListaActiva>(() => {
+    const id = this.activa();
+    // Si la lista recordada ya no existe (borrada en otro dispositivo), la principal.
+    if (id === PRINCIPAL || !this.listas.listas().some((l) => l.id === id)) return this.wish;
+    return this.listas.vista(id);
+  });
+
+  constructor() {
+    effect(() => guardarListaActiva(this.activa()));
+  }
+
+  protected empezarLista(): void {
+    this.nombreNueva.set('');
+    this.creando.set(true);
+    // El campo aparece en el siguiente ciclo: se le da el foco cuando ya existe.
+    setTimeout(() => (document.querySelector('.nueva input') as HTMLInputElement | null)?.focus());
+  }
+
+  protected crearLista(ev: Event): void {
+    ev.preventDefault();
+    const id = this.listas.crear(this.nombreNueva());
+    if (!id) return;
+    this.creando.set(false);
+    this.activa.set(id);
+  }
+
+  protected borrarLista(): void {
+    const id = this.activa();
+    const lista = this.listas.listas().find((l) => l.id === id);
+    if (!lista) return;
+    const n = lista.cartas.size;
+    if (
+      !confirm(
+        `¿Borrar la lista "${lista.nombre}"${n === 1 ? ' y su carta' : n ? ` y sus ${n} cartas` : ''}? No se puede deshacer.`,
+      )
+    )
+      return;
+    this.listas.borrar(id);
+    this.activa.set(PRINCIPAL);
+  }
   protected readonly texto = signal('');
   protected readonly buscando = signal(false);
   protected readonly buscado = signal(false);
@@ -520,7 +705,7 @@ export class WishlistPage implements OnInit {
 
   protected readonly filas = computed<Fila[]>(() => {
     const filas: Fila[] = [];
-    for (const [cardId, entry] of this.wish.entries()) {
+    for (const [cardId, entry] of this.lista().entries()) {
       const tienes = this.col.qty(cardId);
       const p = this.valuation.pricing(cardId);
       filas.push({
@@ -596,17 +781,18 @@ export class WishlistPage implements OnInit {
       .filter(
         (c): c is { uid: string; nombre: string; cards: NonNullable<typeof c.cards> } => !!c.cards,
       );
-    return quienTiene(this.wish.entries().keys(), colecciones);
+    return quienTiene(this.lista().entries().keys(), colecciones);
   });
 
   ngOnInit(): void {
     void this.wish.load();
+    void this.listas.load();
     void this.users.loadProfiles();
   }
 
   protected anadir(cardId: string): void {
     // La búsqueda se queda abierta: es normal añadir varias versiones de la misma carta.
-    this.wish.add(cardId);
+    this.lista().add(cardId);
   }
 
   protected copias(p: Poseedor): string {
