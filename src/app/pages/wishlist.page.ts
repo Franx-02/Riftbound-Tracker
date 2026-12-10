@@ -77,6 +77,12 @@ interface Fila {
                 Cardmarket acepta 100 cartas de una vez: pégalas por tandas.
               }
             </span>
+            <!-- El pegado de Cardmarket no admite estado ni idioma por línea: se fijan después. -->
+            <span class="muted">
+              Después marca todas las cartas y, en <strong>Modificación masiva</strong>, pon
+              estado mínimo <strong>Near Mint</strong> e idioma <strong>inglés</strong>: al
+              pegarlas entran con cualquier estado (PO) y cualquier idioma.
+            </span>
           </div>
           <div class="cardmarket-botones">
             @for (tanda of tandas(); track $index) {
