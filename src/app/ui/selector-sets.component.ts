@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { CatalogService } from '../core/catalog.service';
 import { colorSet, esSetPrincipal, nombreCortoSet, portadasDeSets } from '../core/sets';
 import { ThumbPipe } from './pipes';
@@ -21,72 +22,92 @@ interface TarjetaSet {
 }
 
 /**
- * Selector de sets: un carril de tarjetas con el arte de una carta de cada set, teñidas
- * con su color, en vez de un desplegable. Primero "Todos", luego los sets principales del
- * más nuevo al más viejo y aparte, más pequeños, los de promos y especiales. Con
+ * Selector de sets: tarjetas con el arte de la carta estrella de cada set, teñidas con su
+ * color, en vez de un desplegable. Primero "Todos" y los sets principales, del más antiguo
+ * al más nuevo; debajo, más pequeños, los de promos y especiales. En escritorio se reparten
+ * en filas sin desplazamiento; en el móvil, una fila que se desliza sin barra. Con
  * `progreso` (Colección) cada tarjeta dice cuántas tienes y lleva barra; sin él
  * (Catálogo), cuántas cartas tiene el set. Pulsar el set elegido lo quita.
  */
 @Component({
   selector: 'app-selector-sets',
-  imports: [ThumbPipe],
+  imports: [NgTemplateOutlet, ThumbPipe],
   template: `
     <div class="carril" role="group" aria-label="Filtrar por set">
-      <button
-        type="button"
-        class="set todos"
-        [class.elegido]="!elegido()"
-        [attr.aria-pressed]="!elegido()"
-        (click)="elegir.emit('')"
-      >
-        <span class="codigo">Todos</span>
-        <span class="nombre">Todos los sets</span>
-        <span class="cuenta">{{ textoTodos() }}</span>
-        @if (pctTodos() !== null) {
-          <span class="barra"><span [style.width.%]="pctTodos()"></span></span>
-        }
-      </button>
-      @for (s of tarjetas(); track s.id; let i = $index) {
-        @if (!s.principal && (i === 0 || tarjetas()[i - 1].principal)) {
-          <span class="separador" aria-hidden="true">Promos y especiales</span>
-        }
+      <div class="grupo principales">
         <button
           type="button"
-          class="set"
-          [class.especial]="!s.principal"
-          [class.elegido]="elegido() === s.id"
-          [style.--c]="s.color"
-          [attr.aria-pressed]="elegido() === s.id"
-          [attr.aria-label]="s.nombre + ', ' + s.texto"
-          [title]="s.nombre"
-          (click)="elegir.emit(elegido() === s.id ? '' : s.id)"
+          class="set todos"
+          [class.elegido]="!elegido()"
+          [attr.aria-pressed]="!elegido()"
+          (click)="elegir.emit('')"
         >
-          @if (s.portada) {
-            <img class="fondo" [src]="s.portada | thumb: 300" alt="" loading="lazy" decoding="async" />
-          }
-          <span class="codigo">{{ s.id }}</span>
-          <span class="nombre">{{ s.nombre }}</span>
-          <span class="cuenta">{{ s.texto }}</span>
-          @if (s.pct !== null) {
-            <span class="barra"><span [style.width.%]="s.pct"></span></span>
+          <span class="codigo">Todos</span>
+          <span class="nombre">Todos los sets</span>
+          <span class="cuenta">{{ textoTodos() }}</span>
+          @if (pctTodos() !== null) {
+            <span class="barra"><span [style.width.%]="pctTodos()"></span></span>
           }
         </button>
+        @for (s of principales(); track s.id) {
+          <ng-container *ngTemplateOutlet="tarjeta; context: { $implicit: s }" />
+        }
+      </div>
+      @if (especiales().length) {
+        <div class="grupo especiales">
+          <span class="separador" aria-hidden="true">Promos y especiales</span>
+          @for (s of especiales(); track s.id) {
+            <ng-container *ngTemplateOutlet="tarjeta; context: { $implicit: s }" />
+          }
+        </div>
       }
     </div>
+
+    <ng-template #tarjeta let-s>
+      <button
+        type="button"
+        class="set"
+        [class.especial]="!s.principal"
+        [class.elegido]="elegido() === s.id"
+        [style.--c]="s.color"
+        [attr.aria-pressed]="elegido() === s.id"
+        [attr.aria-label]="s.nombre + ', ' + s.texto"
+        [title]="s.nombre"
+        (click)="elegir.emit(elegido() === s.id ? '' : s.id)"
+      >
+        @if (s.portada) {
+          <img class="fondo" [src]="s.portada | thumb: 300" alt="" loading="lazy" decoding="async" />
+        }
+        <span class="codigo">{{ s.id }}</span>
+        <span class="nombre">{{ s.nombre }}</span>
+        <span class="cuenta">{{ s.texto }}</span>
+        @if (s.pct !== null) {
+          <span class="barra"><span [style.width.%]="s.pct"></span></span>
+        }
+      </button>
+    </ng-template>
   `,
   styles: `
     :host {
       display: block;
       min-width: 0;
     }
+    /* Escritorio: sin desplazamiento. Arriba "Todos" y los sets principales repartiéndose
+       el ancho; debajo, más pequeñas, las promos y especiales. */
     .carril {
+      display: grid;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+    .grupo {
       display: flex;
+      flex-wrap: wrap;
       align-items: stretch;
       gap: 10px;
-      overflow-x: auto;
-      padding: 4px 2px 10px;
-      scroll-snap-type: x proximity;
-      scrollbar-width: thin;
+    }
+    .principales .set {
+      flex: 1 1 140px;
+      width: auto;
     }
     .set {
       --c: var(--accent);
@@ -188,7 +209,7 @@ interface TarjetaSet {
     /* "Todos": dorado, sin arte, con los seis dominios asomando. */
     .set.todos {
       --c: var(--accent);
-      width: 128px;
+      flex: 0 1 128px;
       background:
         radial-gradient(80px 60px at 15% 0%, rgb(239 68 68 / 35%), transparent 70%),
         radial-gradient(80px 60px at 55% 0%, rgb(59 130 246 / 35%), transparent 70%),
@@ -222,12 +243,34 @@ interface TarjetaSet {
       border-left: 1px solid var(--border-claro);
     }
 
+    /* Móvil: no caben, así que van todas en una fila que se desliza con el dedo, sin
+       barra de desplazamiento a la vista. */
     @media (max-width: 700px) {
+      .carril {
+        display: flex;
+        align-items: stretch;
+        gap: 10px;
+        overflow-x: auto;
+        padding: 4px 2px;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+      }
+      .carril::-webkit-scrollbar {
+        display: none;
+      }
+      .grupo {
+        display: contents;
+      }
+      .principales .set {
+        flex: 0 0 auto;
+        width: 132px;
+      }
       .set {
         width: 132px;
         min-height: 96px;
       }
       .set.todos {
+        flex: 0 0 auto;
         width: 108px;
       }
       /* En el móvil "Todos" ya lo dice todo: fuera el subtítulo, que no cabe. */
@@ -267,7 +310,10 @@ export class SelectorSetsComponent {
 
   protected readonly tarjetas = computed<TarjetaSet[]>(() => {
     const progreso = this.progreso();
-    const sets = this.catalog.sets(); // ya vienen del más nuevo al más viejo
+    // De izquierda a derecha, del más antiguo al más nuevo (a igual fecha, el más grande).
+    const sets = [...this.catalog.sets()].sort(
+      (a, b) => a.released.localeCompare(b.released) || b.count - a.count,
+    );
     const tarjetas = sets.map((s) => {
       const p = progreso?.get(s.id);
       const total = this.cuentas().get(s.id) ?? s.count;
@@ -281,8 +327,11 @@ export class SelectorSetsComponent {
         principal: esSetPrincipal(s),
       };
     });
-    return [...tarjetas.filter((t) => t.principal), ...tarjetas.filter((t) => !t.principal)];
+    return tarjetas;
   });
+
+  protected readonly principales = computed(() => this.tarjetas().filter((t) => t.principal));
+  protected readonly especiales = computed(() => this.tarjetas().filter((t) => !t.principal));
 
   private readonly sumaProgreso = computed(() => {
     const progreso = this.progreso();

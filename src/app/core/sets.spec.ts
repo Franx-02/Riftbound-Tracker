@@ -47,4 +47,16 @@ describe('sets', () => {
     // La épica no tiene imagen: gana la rara.
     expect(portadas.get('SFD')?.cardId).toBe('SFD-010');
   });
+
+  it('manda la portada elegida a mano; las runas y campos no hacen de portada', () => {
+    const portadas = portadasDeSets([
+      carta({ cardId: 'VEN-001', rarity: 'Showcase', type: 'Rune' }),
+      carta({ cardId: 'VEN-002', rarity: 'Showcase', type: 'Unit' }),
+      carta({ cardId: 'VEN-189', rarity: 'Showcase', type: 'Legend', overnumbered: true }),
+      carta({ cardId: 'XYZ-001', set: 'XYZ', rarity: 'Showcase', type: 'Rune' }),
+      carta({ cardId: 'XYZ-002', set: 'XYZ', rarity: 'Common', type: 'Unit' }),
+    ]);
+    expect(portadas.get('VEN')?.cardId).toBe('VEN-189');
+    expect(portadas.get('XYZ')?.cardId).toBe('XYZ-002');
+  });
 });
