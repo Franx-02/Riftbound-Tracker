@@ -98,7 +98,7 @@ const aFecha = (s: string) => new Date(`${s}T12:00:00`);
       @if (geometria(); as g) {
         <svg
           [attr.width]="g.ancho"
-          [attr.height]="alto"
+          [attr.height]="alto()"
           role="img"
           [attr.aria-label]="resumen()"
           (pointermove)="mover($event)"
@@ -117,7 +117,7 @@ const aFecha = (s: string) => new Date(`${s}T12:00:00`);
             </text>
           }
           @for (f of g.fechas; track f.x) {
-            <text class="eje" [attr.x]="f.x" [attr.y]="alto - 6" [attr.text-anchor]="f.ancla">
+            <text class="eje" [attr.x]="f.x" [attr.y]="alto() - 6" [attr.text-anchor]="f.ancla">
               {{ f.texto }}
             </text>
           }
@@ -133,7 +133,7 @@ const aFecha = (s: string) => new Date(`${s}T12:00:00`);
               [attr.x1]="p.x"
               [attr.x2]="p.x"
               [attr.y1]="margen.arriba"
-              [attr.y2]="alto - margen.abajo"
+              [attr.y2]="alto() - margen.abajo"
             />
             @for (s of g.lineas; track s.clave) {
               @if (p.y[s.clave] !== null) {
@@ -249,7 +249,7 @@ const aFecha = (s: string) => new Date(`${s}T12:00:00`);
       position: relative;
       overflow: hidden;
       min-width: 0;
-      min-height: 200px;
+      min-height: 0;
       touch-action: pan-y;
     }
     svg {
@@ -340,7 +340,8 @@ export class GraficaPrecioComponent {
   /** Nombres de las dos series (por defecto, los precios normal y foil de una carta). */
   readonly nombres = input<readonly [string, string]>(['Normal', 'Foil']);
 
-  protected readonly alto = ALTO;
+  /** Alto de la gráfica en píxeles (la ficha de carta la quiere más baja para caber). */
+  readonly alto = input(ALTO);
   protected readonly margen = MARGEN;
   protected readonly rangos: { id: Rango; texto: string }[] = [
     { id: '1M', texto: '1M' },
@@ -373,6 +374,7 @@ export class GraficaPrecioComponent {
   protected readonly geometria = computed(() => {
     const datos = this.datos();
     const ancho = this.ancho();
+    const alto = this.alto();
     if (!datos.length || ancho < 120) return null;
     const series = this.seriesVisibles();
     const valores = datos
@@ -399,7 +401,7 @@ export class GraficaPrecioComponent {
       return MARGEN.izquierda + ((aFecha(fecha).getTime() - t0) / (t1 - t0)) * w;
     };
     const y = (v: number) =>
-      MARGEN.arriba + (1 - (v - min) / (max - min)) * (ALTO - MARGEN.arriba - MARGEN.abajo);
+      MARGEN.arriba + (1 - (v - min) / (max - min)) * (alto - MARGEN.arriba - MARGEN.abajo);
 
     const ticks: { v: number; y: number; texto: string }[] = [];
     for (let v = min; v <= max + paso / 2; v += paso)

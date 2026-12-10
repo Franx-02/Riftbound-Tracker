@@ -21,6 +21,7 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
 
 @Component({
   selector: 'app-card-page',
+  host: { '(document:keydown.escape)': 'cerrarZoom()' },
   imports: [
     RouterLink,
     DatePipe,
@@ -54,13 +55,22 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
         <article class="ficha" [style]="colores()">
           <div class="visor" [appInclinar]="14" [holo]="col.qty(c.cardId).foil > 0">
             @if (c.imgUrl) {
-              <img
-                class="imagen"
-                [src]="c.imgUrl | thumb: 600"
-                [alt]="c.name"
-                width="372"
-                height="520"
-              />
+              <!-- Pulsar la carta la abre en grande (ver .zoom). -->
+              <button
+                type="button"
+                class="abrir-zoom"
+                [attr.aria-label]="'Ver ' + c.name + ' en grande'"
+                (click)="abrirZoom()"
+              >
+                <img
+                  class="imagen"
+                  [src]="c.imgUrl | thumb: 600"
+                  [alt]="c.name"
+                  width="372"
+                  height="520"
+                />
+                <span class="lupa" aria-hidden="true">⤢</span>
+              </button>
             } @else {
               <!-- Carta añadida a mano antes de que haya imagen oficial (tools/cartas-extra.json). -->
               <div class="imagen sin-imagen">
@@ -188,34 +198,6 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
               }
             </section>
 
-            @if (catalog.promos(c.cardId); as promos) {
-              @if (promos.length) {
-                <!-- Las promos de esta carta son la misma carta: sus copias se llevan aquí. -->
-                <section class="bloque">
-                  <h2>Versiones promo</h2>
-                  <ul class="promos">
-                    @for (p of promos; track p.cardId) {
-                      <li class="promo">
-                        <a [routerLink]="['/carta', p.cardId]" class="promo-img">
-                          @if (p.imgUrl) {
-                            <img [src]="p.imgUrl | thumb: 120" [alt]="p.name" width="60" height="84" />
-                          }
-                        </a>
-                        <div class="promo-datos">
-                          <a [routerLink]="['/carta', p.cardId]" class="promo-nombre">{{ p.name }}</a>
-                          <span class="muted">
-                            {{ p.cardId }} · {{ p.setName }} · {{ precioPromo(p.cardId) | eur }}
-                          </span>
-                          @if (col.editable()) {
-                            <app-qty-control [cardId]="p.cardId" />
-                          }
-                        </div>
-                      </li>
-                    }
-                  </ul>
-                </section>
-              }
-            }
 
             <section class="bloque">
               <h2>Lista de deseos</h2>
@@ -256,140 +238,201 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
               }
             </section>
 
-            <section class="bloque">
-              <h2>
-                Precio en Cardmarket
-                <app-confidence-badge [pricing]="p" />
-              </h2>
-              @if (!prices.data() && !prices.error()) {
-                <p class="muted">Cargando precios…</p>
-              } @else if (!p.idProduct) {
-                <p>
-                  Esta carta no se vende suelta en Cardmarket, o no se ha encontrado su producto.
-                </p>
-              } @else {
-                <dl class="precios">
-                  <div>
-                    <dt>Normal</dt>
-                    <dd class="grande">{{ p.normal | eur }}</dd>
-                    @if (p.origen.normal === 'foil') {
-                      <dd class="origen">Solo existe en foil: vale lo que la foil</dd>
-                    } @else if (p.origen.normal === 'media7') {
-                      <dd class="origen">Media de 7 días: la tendencia no es fiable</dd>
+            <!-- En escritorio, segunda columna: el precio y las versiones promo. -->
+            <div class="lateral">
+              <section class="bloque precio">
+                <h2>
+                  Precio en Cardmarket
+                  <app-confidence-badge [pricing]="p" />
+                </h2>
+                @if (!prices.data() && !prices.error()) {
+                  <p class="muted">Cargando precios…</p>
+                } @else if (!p.idProduct) {
+                  <p>
+                    Esta carta no se vende suelta en Cardmarket, o no se ha encontrado su producto.
+                  </p>
+                } @else {
+                  <dl class="precios">
+                    <div>
+                      <dt>Normal</dt>
+                      <dd class="grande">{{ p.normal | eur }}</dd>
+                      @if (p.origen.normal === 'foil') {
+                        <dd class="origen">Solo existe en foil: vale lo que la foil</dd>
+                      } @else if (p.origen.normal === 'media7') {
+                        <dd class="origen">Media de 7 días: la tendencia no es fiable</dd>
+                      }
+                      @if (p.detalle; as d) {
+                        <dd class="muted">
+                          desde {{ d.low | eur: '—' }} · media 7 días {{ d.avg7 | eur: '—' }}
+                        </dd>
+                      }
+                    </div>
+                    <div>
+                      <dt>Foil</dt>
+                      <dd class="grande">{{ p.foil | eur }}</dd>
+                      @if (p.origen.foil === 'media7') {
+                        <dd class="origen">Media de 7 días: la tendencia no es fiable</dd>
+                      }
+                      @if (p.detalle; as d) {
+                        <dd class="muted">
+                          desde {{ d.lowFoil | eur: '—' }}
+                          @if (d.avg7Foil) {
+                            · media 7 días {{ d.avg7Foil | eur }}
+                          }
+                        </dd>
+                      }
+                    </div>
+                  </dl>
+                  <p class="muted nota">
+                    Tendencia del día, salvo donde se indica. Producto {{ p.idProduct }}
+                    @if (prices.data(); as d) {
+                      · actualizado {{ d.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
                     }
-                    @if (p.detalle; as d) {
-                      <dd class="muted">
-                        desde {{ d.low | eur: '—' }} · media 7 días {{ d.avg7 | eur: '—' }}
-                      </dd>
-                    }
-                  </div>
-                  <div>
-                    <dt>Foil</dt>
-                    <dd class="grande">{{ p.foil | eur }}</dd>
-                    @if (p.origen.foil === 'media7') {
-                      <dd class="origen">Media de 7 días: la tendencia no es fiable</dd>
-                    }
-                    @if (p.detalle; as d) {
-                      <dd class="muted">
-                        desde {{ d.lowFoil | eur: '—' }}
-                        @if (d.avg7Foil) {
-                          · media 7 días {{ d.avg7Foil | eur }}
-                        }
-                      </dd>
-                    }
-                  </div>
-                </dl>
-                <p class="muted nota">
-                  Tendencia del día, salvo donde se indica. Producto {{ p.idProduct }}
-                  @if (prices.data(); as d) {
-                    · actualizado {{ d.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
-                  }
-                </p>
-                <a
-                  class="cardmarket"
-                  [href]="urlCardmarket()"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Ver en Cardmarket ↗
-                </a>
+                  </p>
+                  <a
+                    class="cardmarket"
+                    [href]="urlCardmarket()"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Ver en Cardmarket ↗
+                  </a>
 
-                <div class="historial">
-                  <h3>Evolución del precio</h3>
-                  @if (historialError()) {
-                    <p class="muted">No se pudo cargar el historial: {{ historialError() }}</p>
-                  } @else if (historial(); as h) {
-                    @if (h.length) {
-                      <app-grafica-precio [puntos]="h" />
+                  <div class="historial">
+                    <h3>Evolución del precio</h3>
+                    @if (historialError()) {
+                      <p class="muted">No se pudo cargar el historial: {{ historialError() }}</p>
+                    } @else if (historial(); as h) {
+                      @if (h.length) {
+                        <app-grafica-precio [puntos]="h" [alto]="120" />
+                      } @else {
+                        <p class="muted">
+                          Aún no hay historial de esta carta: se guarda el precio una vez al día.
+                        </p>
+                      }
                     } @else {
+                      <p class="muted">Cargando historial…</p>
+                    }
+                  </div>
+                }
+                <p class="motivo">{{ p.motivo }}</p>
+
+                @if (candidatos().length > 1 || p.corregido) {
+                  <button
+                    class="secondary"
+                    type="button"
+                    (click)="corrigiendo.set(!corrigiendo())"
+                    [attr.aria-expanded]="corrigiendo()"
+                  >
+                    {{ corrigiendo() ? 'Cerrar' : '¿Precio equivocado? Elegir otro producto' }}
+                  </button>
+                }
+
+                @if (corrigiendo()) {
+                  <div class="corregir">
+                    <p class="muted">
+                      Cardmarket tiene {{ candidatos().length }}
+                      {{ candidatos().length === 1 ? 'producto' : 'productos' }} con este nombre.
+                      Elige el que corresponde a esta carta; el cambio vale para todo el grupo.
+                    </p>
+                    <ul>
+                      @for (k of candidatos(); track k.idProduct) {
+                        @let precio = valuation.productPrice(k.idProduct);
+                        <li [class.actual]="k.idProduct === p.idProduct">
+                          <span class="exp">{{ catalog.setName(k.set) }}</span>
+                          <span class="cifras">
+                            {{ precio?.trend ?? null | eur: '—' }} · foil
+                            {{ precio?.trendFoil ?? null | eur: '—' }}
+                          </span>
+                          <span class="id muted">#{{ k.idProduct }}</span>
+                          @if (k.idProduct === p.idProduct) {
+                            <span class="ok elegido">elegido</span>
+                          } @else {
+                            <button type="button" class="secondary" (click)="elegir(k.idProduct)">
+                              Usar este
+                            </button>
+                          }
+                        </li>
+                      }
+                    </ul>
+                    @if (p.corregido) {
                       <p class="muted">
-                        Aún no hay historial de esta carta: se guarda el precio una vez al día.
+                        {{ p.motivo }}.
+                        <button type="button" class="enlace" (click)="restaurar()">
+                          Volver al cálculo automático
+                        </button>
                       </p>
                     }
-                  } @else {
-                    <p class="muted">Cargando historial…</p>
-                  }
-                </div>
-              }
-              <p class="motivo">{{ p.motivo }}</p>
-
-              @if (candidatos().length > 1 || p.corregido) {
-                <button
-                  class="secondary"
-                  type="button"
-                  (click)="corrigiendo.set(!corrigiendo())"
-                  [attr.aria-expanded]="corrigiendo()"
-                >
-                  {{ corrigiendo() ? 'Cerrar' : '¿Precio equivocado? Elegir otro producto' }}
-                </button>
-              }
-
-              @if (corrigiendo()) {
-                <div class="corregir">
-                  <p class="muted">
-                    Cardmarket tiene {{ candidatos().length }}
-                    {{ candidatos().length === 1 ? 'producto' : 'productos' }} con este nombre.
-                    Elige el que corresponde a esta carta; el cambio vale para todo el grupo.
-                  </p>
-                  <ul>
-                    @for (k of candidatos(); track k.idProduct) {
-                      @let precio = valuation.productPrice(k.idProduct);
-                      <li [class.actual]="k.idProduct === p.idProduct">
-                        <span class="exp">{{ catalog.setName(k.set) }}</span>
-                        <span class="cifras">
-                          {{ precio?.trend ?? null | eur: '—' }} · foil
-                          {{ precio?.trendFoil ?? null | eur: '—' }}
-                        </span>
-                        <span class="id muted">#{{ k.idProduct }}</span>
-                        @if (k.idProduct === p.idProduct) {
-                          <span class="ok elegido">elegido</span>
-                        } @else {
-                          <button type="button" class="secondary" (click)="elegir(k.idProduct)">
-                            Usar este
-                          </button>
-                        }
-                      </li>
+                    @if (overrides.error()) {
+                      <p class="error" role="alert">
+                        No se pudo guardar la corrección: {{ overrides.error() }}
+                      </p>
                     }
-                  </ul>
-                  @if (p.corregido) {
-                    <p class="muted">
-                      {{ p.motivo }}.
-                      <button type="button" class="enlace" (click)="restaurar()">
-                        Volver al cálculo automático
-                      </button>
-                    </p>
-                  }
-                  @if (overrides.error()) {
-                    <p class="error" role="alert">
-                      No se pudo guardar la corrección: {{ overrides.error() }}
-                    </p>
-                  }
-                </div>
+                  </div>
+                }
+              </section>
+
+              @if (catalog.promos(c.cardId); as promos) {
+                @if (promos.length) {
+                  <!-- Las promos de esta carta son la misma carta: sus copias se llevan aquí. -->
+                  <section class="bloque">
+                    <h2>Versiones promo</h2>
+                    <ul class="promos">
+                      @for (p of promos; track p.cardId) {
+                        <li class="promo">
+                          <a [routerLink]="['/carta', p.cardId]" class="promo-img">
+                            @if (p.imgUrl) {
+                              <img [src]="p.imgUrl | thumb: 120" [alt]="p.name" width="60" height="84" />
+                            }
+                          </a>
+                          <div class="promo-datos">
+                            <a [routerLink]="['/carta', p.cardId]" class="promo-nombre">{{ p.name }}</a>
+                            <span class="muted">
+                              {{ p.cardId }} · {{ p.setName }} · {{ precioPromo(p.cardId) | eur }}
+                            </span>
+                            @if (col.editable()) {
+                              <app-qty-control [cardId]="p.cardId" />
+                            }
+                          </div>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                }
               }
-            </section>
+            </div>
 
           </div>
         </article>
+
+        <!-- La carta en grande, a pantalla completa. Un clic acerca ×2,5 donde se pulse y
+             el ratón la recorre; otro clic la aleja. Fuera de la carta o con Esc, se cierra. -->
+        @if (zoom() && c.imgUrl) {
+          <div
+            class="zoom"
+            role="dialog"
+            aria-modal="true"
+            [attr.aria-label]="c.name + ' en grande'"
+            (click)="cerrarZoom()"
+          >
+            <img
+              class="zoom-img"
+              [class.ampliada]="ampliada()"
+              [style.transform-origin]="origen()"
+              [src]="c.imgUrl"
+              [alt]="c.name"
+              (click)="alternarAmpliar($event)"
+              (pointermove)="moverZoom($event)"
+            />
+            <button type="button" class="cerrar-zoom" aria-label="Cerrar" (click)="cerrarZoom()">
+              ×
+            </button>
+            <p class="zoom-ayuda">
+              {{ ampliada() ? 'Mueve el ratón para recorrerla · clic para alejar' : 'Clic para acercar' }}
+              · Esc para cerrar
+            </p>
+          </div>
+        }
       }
     </main>
   `,
@@ -489,6 +532,12 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
       border-radius: var(--radio-s);
       padding: 16px;
     }
+    .lateral {
+      display: grid;
+      gap: 16px;
+      align-content: start;
+      min-width: 0;
+    }
     .promo-de {
       margin: 6px 0 0;
       font-size: 0.9rem;
@@ -502,9 +551,14 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
     }
     .promo {
       display: grid;
-      grid-template-columns: 60px minmax(0, 1fr);
-      gap: 12px;
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: 10px;
       align-items: start;
+    }
+    /* Normal y foil de cada promo en una línea, para que la lista ocupe poco. */
+    .promo-datos app-qty-control {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: 14px;
     }
     .promo-img {
       display: block;
@@ -687,6 +741,161 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
       margin: 0 0 8px;
     }
 
+    /* La carta pulsable: un botón sin aspecto de botón, con una lupa al pasar. */
+    .abrir-zoom {
+      position: relative;
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: 18px;
+      background: none;
+      box-shadow: none;
+      cursor: zoom-in;
+    }
+    .abrir-zoom:hover:not(:disabled) {
+      filter: none;
+    }
+    .lupa {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 3;
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgb(0 0 0 / 65%);
+      color: #fff;
+      font-size: 1.1rem;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .abrir-zoom:hover .lupa,
+    .abrir-zoom:focus-visible .lupa {
+      opacity: 1;
+    }
+    @media (hover: none) {
+      .lupa {
+        opacity: 0.85;
+      }
+    }
+    /* Vista ampliada. */
+    .zoom {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      background: rgb(5 6 9 / 92%);
+      backdrop-filter: blur(6px);
+      cursor: zoom-out;
+      overflow: hidden;
+      animation: zoom-entra 0.2s ease both;
+    }
+    @keyframes zoom-entra {
+      from {
+        opacity: 0;
+      }
+    }
+    .zoom-img {
+      max-width: 94vw;
+      max-height: 90dvh;
+      border-radius: 22px;
+      box-shadow: 0 30px 80px rgb(0 0 0 / 70%);
+      cursor: zoom-in;
+      transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .zoom-img.ampliada {
+      transform: scale(2.5);
+      cursor: zoom-out;
+    }
+    .cerrar-zoom {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 1.5rem;
+      line-height: 1;
+      background: rgb(255 255 255 / 12%);
+      color: #fff;
+      box-shadow: none;
+    }
+    .zoom-ayuda {
+      position: absolute;
+      bottom: 12px;
+      left: 0;
+      right: 0;
+      margin: 0;
+      text-align: center;
+      font-size: 0.8rem;
+      color: rgb(255 255 255 / 70%);
+      pointer-events: none;
+    }
+
+    /* Escritorio: todo en una pantalla, sin bajar. La carta a la izquierda, tan alta como
+       quepa; a su lado dos columnas: texto, copias, promos y deseos; y el precio. */
+    @media (min-width: 1000px) {
+      .pagina {
+        max-width: 1500px;
+        padding-bottom: 16px;
+      }
+      .volver {
+        margin-bottom: 8px;
+      }
+      .ficha {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 20px;
+      }
+      .visor {
+        width: min(372px, calc((100dvh - 110px) * 744 / 1039));
+        top: 16px;
+      }
+      .datos {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-auto-flow: row dense;
+        align-items: start;
+        gap: 10px 14px;
+      }
+      .datos > * {
+        grid-column: 1;
+      }
+      /* La primera columna tiene como mucho 5 bloques (cabecera, texto, ilustrador, copias
+         y deseos). Abarcar más filas suma sus huecos vacíos por debajo y sale la barra. */
+      .datos > .lateral {
+        grid-column: 2;
+        grid-row: 1 / span 5;
+        gap: 10px;
+      }
+      .bloque {
+        padding: 12px 14px;
+      }
+      h1 {
+        font-size: 1.5rem;
+      }
+      /* Versiones promo compactas: miniatura pequeña, una línea de datos y los contadores. */
+      .promos {
+        gap: 8px;
+      }
+      .promo {
+        grid-template-columns: 32px minmax(0, 1fr);
+        gap: 8px;
+      }
+      .promo-datos {
+        gap: 0;
+      }
+      .promo-datos .muted,
+      .promo-nombre {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
     @media (max-width: 700px) {
       .ficha {
         grid-template-columns: 1fr;
@@ -724,6 +933,38 @@ export class CardPage {
   readonly cardId = input.required<string>();
 
   protected readonly card = computed(() => this.catalog.card(this.cardId()));
+
+  // Carta en grande.
+  protected readonly zoom = signal(false);
+  protected readonly ampliada = signal(false);
+  /** Punto de la carta que queda fijo al acercar: donde se pulsa, y luego donde va el ratón. */
+  protected readonly origen = signal('50% 50%');
+
+  protected abrirZoom(): void {
+    this.ampliada.set(false);
+    this.origen.set('50% 50%');
+    this.zoom.set(true);
+  }
+
+  protected cerrarZoom(): void {
+    this.zoom.set(false);
+    this.ampliada.set(false);
+  }
+
+  protected alternarAmpliar(e: MouseEvent): void {
+    e.stopPropagation(); // pulsar la carta no cierra la vista
+    this.moverZoom(e, true);
+    this.ampliada.update((v) => !v);
+  }
+
+  /** Con la carta acercada, el punto fijo sigue al ratón: así se recorre entera. */
+  protected moverZoom(e: MouseEvent, forzar = false): void {
+    if (!this.ampliada() && !forzar) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100));
+    this.origen.set(`${x.toFixed(1)}% ${y.toFixed(1)}%`);
+  }
   protected readonly pricing = computed(() => this.valuation.pricing(this.cardId()));
 
   /** Precio de una versión promo, para la lista de versiones: la foil si no hay normal. */
