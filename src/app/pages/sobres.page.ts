@@ -27,17 +27,12 @@ import { TraduccionService } from '../core/traduccion.service';
 import { CabeceraComponent } from '../ui/cabecera.component';
 import { InclinarDirective } from '../ui/inclinar.directive';
 import { ThumbPipe } from '../ui/pipes';
+import { COLOR_SET } from '../core/sets';
 
 type Vista = 'sobres' | 'album';
 const CLAVE_LIBRE = 'riftbound-sobres-libre';
-/** Color de cada sobre, como los reales. */
-const COLORES: Record<string, string> = {
-  OGN: '#1f3f8f',
-  SFD: '#b9a070',
-  UNL: '#7c2fa6',
-  VEN: '#b3123a',
-  RAD: '#6fa8dc',
-};
+/** Color de cada sobre, como los reales: el mismo que en el selector de sets. */
+const COLORES = COLOR_SET;
 
 /**
  * Sobres: eliges un sobre en el carrusel, lo rasgas deslizando por arriba, revelas las 14

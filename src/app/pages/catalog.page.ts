@@ -5,6 +5,7 @@ import { TraduccionService } from '../core/traduccion.service';
 import { CabeceraComponent } from '../ui/cabecera.component';
 import { CardTileComponent } from '../ui/card-tile.component';
 import { LoadMoreComponent } from '../ui/load-more.component';
+import { SelectorSetsComponent } from '../ui/selector-sets.component';
 import { VolverArribaComponent } from '../ui/volver-arriba.component';
 
 /** Cartas que se pintan al entrar: las que caben en un par de pantallas. Así la sección aparece al
@@ -39,7 +40,13 @@ export class CatalogFiltersState {
 
 @Component({
   selector: 'app-catalog-page',
-  imports: [CabeceraComponent, CardTileComponent, LoadMoreComponent, VolverArribaComponent],
+  imports: [
+    CabeceraComponent,
+    CardTileComponent,
+    LoadMoreComponent,
+    SelectorSetsComponent,
+    VolverArribaComponent,
+  ],
   template: `
     <main class="pagina">
       <app-cabecera
@@ -49,6 +56,7 @@ export class CatalogFiltersState {
           ' cartas de todos los sets. Pulsa + en una carta para añadirla a tu colección.'
         "
       />
+      <app-selector-sets [elegido]="f.set()" (elegir)="elegirSet($event)" />
       <section class="filtros" aria-label="Filtros">
         <label class="busqueda">
           <span class="sr-only">Buscar</span>
@@ -60,12 +68,6 @@ export class CatalogFiltersState {
             autocomplete="off"
           />
         </label>
-        <select aria-label="Set" [value]="f.set()" (change)="cambiar(f.set, $event)">
-          <option value="">Todos los sets</option>
-          @for (s of catalog.sets(); track s.id) {
-            <option [value]="s.id">{{ s.name }}</option>
-          }
-        </select>
         <select aria-label="Rareza" [value]="f.rarity()" (change)="cambiar(f.rarity, $event)">
           <option value="">Cualquier rareza</option>
           @for (r of catalog.rarities(); track r) {
@@ -243,6 +245,11 @@ export class CatalogPage {
 
   protected cambiar(destino: { set(v: string): void }, ev: Event): void {
     destino.set((ev.target as HTMLInputElement | HTMLSelectElement).value);
+    this.f.limite.set(PRIMERA_TANDA);
+  }
+
+  protected elegirSet(id: string): void {
+    this.f.set.set(id);
     this.f.limite.set(PRIMERA_TANDA);
   }
 

@@ -26,6 +26,7 @@ import { EurPipe, ThumbPipe } from '../ui/pipes';
 import { CabeceraComponent } from '../ui/cabecera.component';
 import { CardTileComponent } from '../ui/card-tile.component';
 import { LoadMoreComponent } from '../ui/load-more.component';
+import { ProgresoSet, SelectorSetsComponent } from '../ui/selector-sets.component';
 import { VolverArribaComponent } from '../ui/volver-arriba.component';
 import { ValorColeccionComponent } from '../ui/valor-coleccion.component';
 import { DOMINIOS, colorDominio } from '../core/dominios';
@@ -97,6 +98,7 @@ interface Fila {
     CabeceraComponent,
     CardTileComponent,
     LoadMoreComponent,
+    SelectorSetsComponent,
     VolverArribaComponent,
     ValorColeccionComponent,
   ],
@@ -246,6 +248,13 @@ interface Fila {
           </section>
         }
 
+        @if (v.vista() === 'carpeta') {
+          <app-selector-sets
+            [elegido]="v.set()"
+            [progreso]="progresoSets()"
+            (elegir)="elegirSet($event)"
+          />
+        }
         <section class="controles" [class.lista-activa]="v.vista() === 'lista'">
           <input
             type="search"
@@ -255,12 +264,6 @@ interface Fila {
             (input)="cambiar(v.texto, $event)"
           />
           @if (v.vista() === 'carpeta') {
-            <select aria-label="Set" [value]="v.set()" (change)="cambiar(v.set, $event)">
-              <option value="">Todos los sets</option>
-              @for (s of catalog.sets(); track s.id) {
-                <option [value]="s.id" [selected]="s.id === v.set()">{{ s.name }}</option>
-              }
-            </select>
             <select
               aria-label="Mostrar"
               [value]="v.mostrar()"
@@ -1356,6 +1359,36 @@ export class CollectionPage implements OnInit {
     // La selección múltiple solo existe en la carpeta.
     if (vista === 'lista' && this.seleccionando()) this.alternarSeleccionando();
   }
+
+  protected elegirSet(id: string): void {
+    this.v.set.set(id);
+    this.v.limite.set(PRIMERA_TANDA);
+  }
+
+  /**
+   * Cuántas tienes de cada set, para el selector de sets. Mismo criterio que el progreso
+   * del set elegido: tener la promo cuenta como tener la carta y las que no quieres no
+   * cuentan, salvo que las tengas.
+   */
+  protected readonly progresoSets = computed(() => {
+    const fuente = this.fuente() ?? new Map<string, CardQty>();
+    const tiene = (id: string) => {
+      const q = fuente.get(id);
+      return (!!q && q.normal + q.foil > 0) || this.copiasPromo(id) > 0;
+    };
+    const descartadas = this.propia() ? this.descartadas.ids() : new Set<string>();
+    const progreso = new Map<string, ProgresoSet>();
+    for (const s of this.catalog.sets()) {
+      const delSet = this.catalog
+        .filter({ sets: [s.id] })
+        .filter((c) => tiene(c.cardId) || !descartadas.has(c.cardId));
+      progreso.set(s.id, {
+        tengo: delSet.filter((c) => tiene(c.cardId)).length,
+        total: delSet.length,
+      });
+    }
+    return progreso;
+  });
 
   protected cambiar(destino: { set(v: never): void }, ev: Event): void {
     destino.set((ev.target as HTMLInputElement | HTMLSelectElement).value as never);
