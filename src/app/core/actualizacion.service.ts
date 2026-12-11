@@ -39,6 +39,8 @@ export class ActualizacionService {
       if (document.visibilityState === 'visible') this.sw.checkForUpdate().catch(() => {});
     };
     document.addEventListener('visibilitychange', alVolver);
+    // El aviso VERSION_READY puede llegar antes de suscribirse y perderse: se pregunta ya.
+    this.sw.checkForUpdate().catch(() => {});
     this.destroy.onDestroy(() => {
       sub.unsubscribe();
       roto.unsubscribe();

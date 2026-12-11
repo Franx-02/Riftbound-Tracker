@@ -67,6 +67,9 @@ describe('ActualizacionService', () => {
     crear();
     sw.unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'prueba' });
     expect(recargar).toHaveBeenCalledTimes(1);
+    // Al arrancar ya pregunta una vez; lo que se prueba aquí es la vuelta a primer plano.
+    expect(sw.checkForUpdate).toHaveBeenCalledTimes(1);
+    sw.checkForUpdate.mockClear();
     document.dispatchEvent(new Event('visibilitychange'));
     expect(sw.checkForUpdate).toHaveBeenCalled();
   });
