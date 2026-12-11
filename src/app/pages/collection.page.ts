@@ -110,6 +110,7 @@ interface Fila {
       >
         @if (propia()) {
           <a class="enlace-accion" routerLink="/importar">Importar / exportar</a>
+          <a class="enlace-accion" routerLink="/importar" fragment="empezar-de-cero">Borrar colección</a>
         }
         @if (otros().length) {
           <label class="selector">

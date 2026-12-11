@@ -19,7 +19,7 @@ export const appConfig: ApplicationConfig = {
       // :cardId de la ruta llega como input() de la ficha.
       withComponentInputBinding(),
       // Al volver de una ficha, el catálogo recupera el scroll donde estaba.
-      withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
+      withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
       // Tras la primera página se descargan las demás en segundo plano: cambiar de sección
       // ya no espera a la red.
       withPreloading(PreloadAllModules),

@@ -31,7 +31,6 @@
       "urls": ["/data/**"],
       "cacheConfig": {
         "strategy": "freshness",
-        "timeout": "5s",
         "maxSize": 20,
         "maxAge": "30d"
       }

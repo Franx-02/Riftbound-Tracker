@@ -45,7 +45,7 @@ const MUESTRA = 20;
         </button>
       </section>
 
-      <section class="bloque">
+      <section class="bloque" id="empezar-de-cero">
         <h2>Empezar de cero</h2>
         <p class="muted">
           Deja tu colección vacía para volver a meterla a mano desde el Catálogo o el escáner. No se
