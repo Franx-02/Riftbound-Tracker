@@ -24,7 +24,7 @@ const MUESTRA = 20;
     <main class="pagina">
       <app-cabecera
         titulo="Importar y exportar"
-        subtitulo="Trae tu colección de Riftbound.gg o Riftatlas, o llévate una copia de la tuya."
+        subtitulo="Trae tu colección de Riftbound.gg o Riftatlas, llévate una copia o empieza de cero."
       >
         <a routerLink="/coleccion">← Mi colección</a>
       </app-cabecera>
@@ -43,6 +43,37 @@ const MUESTRA = 20;
           Descargar CSV ({{ col.totals().cards }}
           {{ col.totals().cards === 1 ? 'carta' : 'cartas' }})
         </button>
+      </section>
+
+      <section class="bloque">
+        <h2>Empezar de cero</h2>
+        <p class="muted">
+          Deja tu colección vacía para volver a meterla a mano desde el Catálogo o el escáner. No se
+          puede deshacer: descarga antes el CSV si quieres guardar una copia.
+        </p>
+        @if (vaciado(); as v) {
+          @if (v.total) {
+            <p aria-live="polite">Vaciando… {{ v.hechos }} de {{ v.total }} cartas</p>
+            <progress [value]="v.hechos" [max]="v.total"></progress>
+          } @else {
+            <p class="ok" role="status">Tu colección está vacía. Ya puedes meterla a mano.</p>
+            <div class="botones">
+              <a class="boton" routerLink="/catalogo">Ir al Catálogo</a>
+            </div>
+          }
+        } @else {
+          <button
+            type="button"
+            class="peligro"
+            (click)="vaciar()"
+            [disabled]="!col.uid() || col.totals().cards === 0 || estado().fase === 'importando'"
+          >
+            Vaciar mi colección
+          </button>
+        }
+        @if (errorVaciar()) {
+          <p class="error" role="alert">{{ errorVaciar() }}</p>
+        }
       </section>
 
       <section class="bloque">
@@ -342,6 +373,14 @@ const MUESTRA = 20;
     progress {
       width: 100%;
     }
+    .peligro {
+      background: transparent;
+      color: #f87171;
+      border: 1px solid rgb(248 113 113 / 0.6);
+    }
+    .peligro:not(:disabled):hover {
+      background: rgb(248 113 113 / 0.12);
+    }
   `,
 })
 export class ImportPage {
@@ -355,6 +394,9 @@ export class ImportPage {
   protected readonly pegado = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly muestra = MUESTRA;
+  /** Progreso al vaciar la colección; total 0 cuando ya ha terminado. */
+  protected readonly vaciado = signal<{ hechos: number; total: number } | null>(null);
+  protected readonly errorVaciar = signal<string | null>(null);
 
   // Atajos tipados para la plantilla, que no estrecha uniones dentro de @switch.
   protected readonly revision = computed(() => {
@@ -442,6 +484,34 @@ export class ImportPage {
           (modo === 'sumar'
             ? 'Una parte puede haberse sumado ya: revisa Mi colección antes de reintentar, o se duplicarían copias.'
             : 'Puedes reintentarlo sin miedo: sustituir deja la colección igual que el fichero.'),
+      );
+    }
+  }
+
+  /**
+   * Deja la colección vacía para volver a meterla a mano. Es un "sustituir" con un fichero
+   * vacío: borra en lotes y, si falla a medias, relee para enseñar lo que de verdad queda.
+   */
+  protected async vaciar(): Promise<void> {
+    const n = this.col.totals().cards;
+    if (!n) return;
+    if (
+      !confirm(`Se borrarán las ${n} cartas de tu colección y no se puede deshacer. ¿Vaciarla?`)
+    ) {
+      return;
+    }
+    this.errorVaciar.set(null);
+    this.vaciado.set({ hechos: 0, total: n });
+    try {
+      await this.col.importCollection(new Map(), 'sustituir', (hechos, total) =>
+        this.vaciado.set({ hechos, total: total || n }),
+      );
+      this.vaciado.set({ hechos: n, total: 0 });
+    } catch (e) {
+      this.vaciado.set(null);
+      this.errorVaciar.set(
+        `No se pudo vaciar del todo: ${e instanceof Error ? e.message : String(e)}. ` +
+          'Puedes volver a intentarlo: borra solo lo que quede.',
       );
     }
   }
