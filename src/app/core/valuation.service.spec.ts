@@ -4,7 +4,7 @@ import { AuthService } from './auth.service';
 import { CatalogService } from './catalog.service';
 import { MappingOverridesService } from './mapping-overrides.service';
 import { PricesService } from './prices.service';
-import { ValuationService } from './valuation.service';
+import { ValuationService, precioDe } from './valuation.service';
 
 /** Una carta con precio, una sin precio normal, un token sin producto y una solo foil. */
 const CATALOGO = {
@@ -209,5 +209,20 @@ describe('ValuationService', () => {
 
     await TestBed.inject(MappingOverridesService).clear('RAD-001');
     expect(valuation.pricing('RAD-001').idProduct).toBe(1);
+  });
+});
+
+describe('precioDe', () => {
+  it('usa la tendencia cuando cuadra con la media', () => {
+    expect(precioDe(30, 28, 33)).toEqual({ precio: 30, origen: 'tendencia' });
+  });
+
+  it('usa la media de 7 días si la tendencia es menos del 70 % de ella', () => {
+    // La Ahri de K/DA: 16,90 € de tendencia, 30 € la más barata y 33,85 € de media.
+    expect(precioDe(16.9, 30, 33.85)).toEqual({ precio: 33.85, origen: 'media7' });
+  });
+
+  it('sin media de 7 días se queda con la tendencia', () => {
+    expect(precioDe(5, 30, null)).toEqual({ precio: 5, origen: 'tendencia' });
   });
 });

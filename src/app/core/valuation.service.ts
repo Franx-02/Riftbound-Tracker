@@ -24,7 +24,7 @@ export interface CardPricing {
 /**
  * tendencia: la tendencia del día de Cardmarket, lo normal.
  * media7: la tendencia estaba muy por debajo de la oferta más barata (pasa con productos
- *   recién salidos, con pocas ventas) y se usa la media de los últimos 7 días.
+ *   recién salidos, con pocas ventas) o de la media de 7 días, y se usa la media de los últimos 7 días.
  * foil: la carta solo existe en foil y la copia "normal" se valora a precio de foil.
  */
 export type OrigenPrecio = 'tendencia' | 'media7' | 'foil' | null;
@@ -33,7 +33,9 @@ export type OrigenPrecio = 'tendencia' | 'media7' | 'foil' | null;
  * Precio de una copia a partir de las cifras de Cardmarket. La tendencia manda, salvo
  * cuando es menos de la mitad de la oferta más barata: entonces no se puede comprar a ese
  * precio y la media de 7 días se acerca más a lo que vale (la Ahri de K/DA salía a 6,95 €
- * de tendencia con la más barata a 33 € y una media de 36,81 €).
+ * de tendencia con la más barata a 33 € y una media de 36,81 €). También cuando es menos
+ * del 70 % de la media de 7 días: en cartas que bajan rápido la tendencia se queda muy por
+ * debajo de lo que se vende (la misma Ahri, 16,90 € de tendencia con una media de 33,85 €).
  */
 export function precioDe(
   tendencia: number | null | undefined,
@@ -41,7 +43,8 @@ export function precioDe(
   media7: number | null | undefined,
 ): { precio: number | null; origen: OrigenPrecio } {
   if (!tendencia) return { precio: null, origen: null };
-  if (minimo && media7 && tendencia < minimo / 2) return { precio: media7, origen: 'media7' };
+  if (media7 && ((minimo && tendencia < minimo / 2) || tendencia < media7 * 0.7))
+    return { precio: media7, origen: 'media7' };
   return { precio: tendencia, origen: 'tendencia' };
 }
 
