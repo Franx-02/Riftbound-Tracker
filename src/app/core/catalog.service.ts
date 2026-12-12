@@ -247,8 +247,17 @@ export class CatalogService {
   }
 }
 
+/**
+ * Siempre de la red, saltándose el service worker (ngsw-bypass): con él en medio, a veces
+ * llegaba un catálogo viejo (sin las K/DA) y otras el nuevo. Su copia solo se usa sin red.
+ */
 async function bajar<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { 'ngsw-bypass': '1' }, cache: 'no-cache' });
+  } catch {
+    res = await fetch(url);
+  }
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   return (await res.json()) as T;
 }

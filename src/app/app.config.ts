@@ -30,7 +30,7 @@ export const appConfig: ApplicationConfig = {
         },
       }),
     ),
-    provideServiceWorker('ngsw-worker.js', {
+    provideServiceWorker('sw.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerImmediately',
     }),
