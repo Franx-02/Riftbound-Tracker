@@ -6,6 +6,8 @@ import { ThumbPipe } from './pipes';
 interface Anadida {
   card: CatalogCard;
   finish: Finish;
+  /** Copias sumadas de golpe. */
+  cantidad: number;
   /** Copias de ese acabado después de añadirla. */
   total: number;
 }
@@ -23,7 +25,7 @@ interface Anadida {
       <input
         #campo
         type="search"
-        placeholder="Nombre o código, p. ej. OGN-042 o Annie"
+        placeholder="Nombre o código; 3 annie suma 3"
         aria-label="Carta a añadir"
         autocomplete="off"
         enterkeyhint="done"
@@ -32,7 +34,7 @@ interface Anadida {
         (keydown)="tecla($event)"
       />
       <p class="ayuda muted">
-        <kbd>Intro</kbd> normal · <kbd>Mayús</kbd>+<kbd>Intro</kbd> foil · <kbd>↑</kbd><kbd>↓</kbd>
+        <kbd>3 annie</kbd> o <kbd>OGN-042 x3</kbd> suma 3 · <kbd>Intro</kbd> normal · <kbd>Mayús</kbd>+<kbd>Intro</kbd> foil · <kbd>↑</kbd><kbd>↓</kbd>
         elegir
       </p>
       @if (resultados().length) {
@@ -49,20 +51,20 @@ interface Anadida {
                 <small class="muted">{{ c.cardId }} · {{ c.rarity }}</small>
               </span>
               <span class="tengo muted">{{ copias(c.cardId) }}</span>
-              <button type="button" (click)="anadir(c, 'normal')">+ normal</button>
-              <button type="button" class="foil" (click)="anadir(c, 'foil')">+ foil</button>
+              <button type="button" (click)="anadir(c, 'normal')">+{{ cantidad() }} normal</button>
+              <button type="button" class="foil" (click)="anadir(c, 'foil')">+{{ cantidad() }} foil</button>
             </li>
           }
         </ul>
       } @else if (texto().trim()) {
-        <p class="muted">Ninguna carta con «{{ texto() }}».</p>
+        <p class="muted">Ninguna carta con «{{ busqueda().texto }}».</p>
       }
       @if (recientes().length) {
         <ul class="recientes">
           @for (a of recientes(); track $index) {
             <li>
               <span>
-                + {{ a.card.name }} <small class="muted">{{ a.card.cardId }}</small>
+                +{{ a.cantidad }} {{ a.card.name }} <small class="muted">{{ a.card.cardId }}</small>
                 {{ a.finish === 'foil' ? '(foil)' : '' }} → {{ a.total }}
               </span>
               <button type="button" class="deshacer" (click)="deshacer($index)">Deshacer</button>
@@ -166,7 +168,10 @@ export class AnadirRapidoComponent {
   protected readonly texto = signal('');
   protected readonly elegida = signal(0);
   protected readonly recientes = signal<Anadida[]>([]);
-  protected readonly resultados = computed(() => this.catalog.search(this.texto(), 6));
+  /** "3 annie", "3x annie", o "annie x3" -> 3 copias de lo que se busca. */
+  protected readonly busqueda = computed(() => leerCantidad(this.texto()));
+  protected readonly cantidad = computed(() => this.busqueda().cantidad);
+  protected readonly resultados = computed(() => this.catalog.search(this.busqueda().texto, 6));
 
   protected copias(cardId: string): string {
     const q = this.col.qty(cardId);
@@ -197,9 +202,10 @@ export class AnadirRapidoComponent {
   }
 
   protected anadir(card: CatalogCard, finish: Finish): void {
-    this.col.adjust(card.cardId, finish, 1);
+    const cantidad = this.cantidad();
+    this.col.adjust(card.cardId, finish, cantidad);
     const total = this.col.qty(card.cardId)[finish];
-    this.recientes.update((r) => [{ card, finish, total }, ...r].slice(0, 8));
+    this.recientes.update((r) => [{ card, finish, cantidad, total }, ...r].slice(0, 8));
     this.texto.set('');
     this.elegida.set(0);
     this.campo().nativeElement.focus();
@@ -208,7 +214,18 @@ export class AnadirRapidoComponent {
   protected deshacer(i: number): void {
     const a = this.recientes()[i];
     if (!a) return;
-    if (this.col.qty(a.card.cardId)[a.finish] > 0) this.col.adjust(a.card.cardId, a.finish, -1);
+    this.col.adjust(a.card.cardId, a.finish, -a.cantidad);
     this.recientes.update((r) => r.filter((_, j) => j !== i));
   }
+}
+
+/** Separa la cantidad del texto. Un número solo ("042") es un código, no una cantidad. */
+export function leerCantidad(entrada: string): { cantidad: number; texto: string } {
+  const t = entrada.trim();
+  const delante = /^(\d{1,2})\s*[x×]?\s+(.+)$/i.exec(t) ?? /^(\d{1,2})[x×](.+)$/i.exec(t);
+  const detras = /^(.+?)\s*[x×](\d{1,2})$/i.exec(t);
+  const m = delante ? { n: delante[1], texto: delante[2] } : detras ? { n: detras[2], texto: detras[1] } : null;
+  const n = m ? Number(m.n) : 0;
+  if (!m || n < 1 || n > 99) return { cantidad: 1, texto: t };
+  return { cantidad: n, texto: m.texto.trim() };
 }
