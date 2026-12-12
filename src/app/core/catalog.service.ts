@@ -219,7 +219,14 @@ export class CatalogService {
         if (filtros.sets?.length && !filtros.sets.includes(card.set)) return false;
         // Una promo con original sale dentro de la original, no como carta aparte; salvo
         // si se ha pedido su set de promos expresamente.
-        if (card.promoDe && !filtros.sets?.includes(card.set)) return false;
+        // Al buscar, también sale si lo buscado la nombra a ella y no a la original
+        // ("gift of the rift" encuentra la Akali y las runas del bundle).
+        if (card.promoDe && !filtros.sets?.includes(card.set)) {
+          if (!q || this.peso(q, palabras, nombre, codigo) === 0) return false;
+          const original = this.card(card.promoDe);
+          if (original && this.peso(q, palabras, normalizar(original.name), normalizar(original.cardId)) > 0)
+            return false;
+        }
         if (filtros.rarities?.length && !filtros.rarities.includes(card.rarity)) return false;
         if (filtros.types?.length && !filtros.types.includes(card.type)) return false;
         if (filtros.domains?.length && !card.domains.some((d) => filtros.domains!.includes(d)))
