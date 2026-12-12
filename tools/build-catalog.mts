@@ -681,6 +681,28 @@ async function main(): Promise<void> {
   }
   for (const [cardId, m] of mapeosFijos) mapeos.set(cardId, m);
 
+  // Cartas que el mapeo automático no sabe resolver (más cartas que productos en el set),
+  // con su producto comprobado a mano en tools/mapeo-fijo.json.
+  const FIJO = join(RAIZ, 'tools', 'mapeo-fijo.json');
+  if (existsSync(FIJO)) {
+    const fijo = JSON.parse(readFileSync(FIJO, 'utf8')) as Record<
+      string,
+      { idProduct: number; motivo: string }
+    >;
+    for (const [cardId, f] of Object.entries(fijo)) {
+      const antes = mapeos.get(cardId);
+      if (!antes) throw new Error(`mapeo fijo ${cardId}: no existe en el catálogo`);
+      if (!singles.products.some((p) => p.idProduct === f.idProduct))
+        throw new Error(`mapeo fijo ${cardId}: Cardmarket no tiene el producto ${f.idProduct}`);
+      mapeos.set(cardId, {
+        idProduct: f.idProduct,
+        confianza: 'alta',
+        motivo: f.motivo,
+        candidatos: [...new Set([f.idProduct, ...antes.candidatos])],
+      });
+    }
+  }
+
   const resumen: Record<string, number> = {};
   for (const m of mapeos.values()) resumen[m.confianza] = (resumen[m.confianza] ?? 0) + 1;
   console.log('\nmapeo de todo el catalogo: ' + JSON.stringify(resumen));
