@@ -9,5 +9,71 @@
     "imgUrl": "",
     "idProduct": 917165,
     "motivo": "Añadida a mano: promo \"ramen\" del bundle Gift of the Rift (VEN 139a, P). Único Akali, Rogue Assassin en Vendetta: Promos de Cardmarket"
+  },
+  {
+    "cardId": "VEN-R01G",
+    "base": "VEN-R01",
+    "name": "Fury Rune (Gift of the Rift)",
+    "rarity": "Promo",
+    "alt": true,
+    "artist": null,
+    "imgUrl": "",
+    "idProduct": 917119,
+    "motivo": "Añadida a mano: runa arcoíris foil del bundle Gift of the Rift. Producto Fury Rune de Vendetta: Promos en Cardmarket (13-10-2026)"
+  },
+  {
+    "cardId": "VEN-R02G",
+    "base": "VEN-R02",
+    "name": "Calm Rune (Gift of the Rift)",
+    "rarity": "Promo",
+    "alt": true,
+    "artist": null,
+    "imgUrl": "",
+    "idProduct": 917120,
+    "motivo": "Añadida a mano: runa arcoíris foil del bundle Gift of the Rift. Producto Calm Rune de Vendetta: Promos en Cardmarket (13-10-2026)"
+  },
+  {
+    "cardId": "VEN-R03G",
+    "base": "VEN-R03",
+    "name": "Mind Rune (Gift of the Rift)",
+    "rarity": "Promo",
+    "alt": true,
+    "artist": null,
+    "imgUrl": "",
+    "idProduct": 917123,
+    "motivo": "Añadida a mano: runa arcoíris foil del bundle Gift of the Rift. Producto Mind Rune de Vendetta: Promos en Cardmarket (13-10-2026)"
+  },
+  {
+    "cardId": "VEN-R04G",
+    "base": "VEN-R04",
+    "name": "Body Rune (Gift of the Rift)",
+    "rarity": "Promo",
+    "alt": true,
+    "artist": null,
+    "imgUrl": "",
+    "idProduct": 917140,
+    "motivo": "Añadida a mano: runa arcoíris foil del bundle Gift of the Rift. Producto Body Rune de Vendetta: Promos en Cardmarket (13-10-2026)"
+  },
+  {
+    "cardId": "VEN-R05G",
+    "base": "VEN-R05",
+    "name": "Chaos Rune (Gift of the Rift)",
+    "rarity": "Promo",
+    "alt": true,
+    "artist": null,
+    "imgUrl": "",
+    "idProduct": 917141,
+    "motivo": "Añadida a mano: runa arcoíris foil del bundle Gift of the Rift. Producto Chaos Rune de Vendetta: Promos en Cardmarket (13-10-2026)"
+  },
+  {
+    "cardId": "VEN-R06G",
+    "base": "VEN-R06",
+    "name": "Order Rune (Gift of the Rift)",
+    "rarity": "Promo",
+    "alt": true,
+    "artist": null,
+    "imgUrl": "",
+    "idProduct": 917151,
+    "motivo": "Añadida a mano: runa arcoíris foil del bundle Gift of the Rift. Producto Order Rune de Vendetta: Promos en Cardmarket (13-10-2026)"
   }
 ]
