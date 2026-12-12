@@ -258,8 +258,8 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
                       <dd class="grande">{{ p.normal | eur }}</dd>
                       @if (p.origen.normal === 'foil') {
                         <dd class="origen">Solo existe en foil: vale lo que la foil</dd>
-                      } @else if (p.origen.normal === 'media7') {
-                        <dd class="origen">Media de 7 días: la tendencia no es fiable</dd>
+                      } @else if (p.origen.normal === 'tendencia') {
+                        <dd class="origen">Sin ventas en 7 días: tendencia del día</dd>
                       }
                       @if (p.detalle; as d) {
                         <dd class="muted">
@@ -270,8 +270,8 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
                     <div>
                       <dt>Foil</dt>
                       <dd class="grande">{{ p.foil | eur }}</dd>
-                      @if (p.origen.foil === 'media7') {
-                        <dd class="origen">Media de 7 días: la tendencia no es fiable</dd>
+                      @if (p.origen.foil === 'tendencia') {
+                        <dd class="origen">Sin ventas en 7 días: tendencia del día</dd>
                       }
                       @if (p.detalle; as d) {
                         <dd class="muted">
@@ -284,7 +284,7 @@ import { GraficaPrecioComponent, PuntoPrecio, puntosValidos } from '../ui/grafic
                     </div>
                   </dl>
                   <p class="muted nota">
-                    Tendencia del día, salvo donde se indica. Producto {{ p.idProduct }}
+                    Media de venta de 7 días, salvo donde se indica. Producto {{ p.idProduct }}
                     @if (prices.data(); as d) {
                       · actualizado {{ d.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
                     }

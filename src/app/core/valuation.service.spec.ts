@@ -186,11 +186,11 @@ describe('ValuationService', () => {
     expect(v.sinPrecio).toEqual([]);
   });
 
-  it('una tendencia por debajo de la mitad de la oferta más barata se cambia por la media de 7 días', () => {
+  it('vale la media de 7 días y, sin ella, la tendencia', () => {
     const p = valuation.pricing('KDA-001*');
     expect(p.foil).toBe(36.81);
     expect(p.origen.foil).toBe('media7');
-    // Una tendencia normal se respeta.
+    // Sin media de 7 días foil, la tendencia.
     expect(valuation.pricing('RAD-001').foil).toBe(10);
     expect(valuation.pricing('RAD-001').origen.foil).toBe('tendencia');
   });
@@ -213,16 +213,15 @@ describe('ValuationService', () => {
 });
 
 describe('precioDe', () => {
-  it('usa la tendencia cuando cuadra con la media', () => {
-    expect(precioDe(30, 28, 33)).toEqual({ precio: 30, origen: 'tendencia' });
+  it('usa la media de 7 días', () => {
+    expect(precioDe(16.9, 33.85)).toEqual({ precio: 33.85, origen: 'media7' });
   });
 
-  it('usa la media de 7 días si la tendencia es menos del 70 % de ella', () => {
-    // La Ahri de K/DA: 16,90 € de tendencia, 30 € la más barata y 33,85 € de media.
-    expect(precioDe(16.9, 30, 33.85)).toEqual({ precio: 33.85, origen: 'media7' });
+  it('sin media de 7 días usa la tendencia', () => {
+    expect(precioDe(5, null)).toEqual({ precio: 5, origen: 'tendencia' });
   });
 
-  it('sin media de 7 días se queda con la tendencia', () => {
-    expect(precioDe(5, 30, null)).toEqual({ precio: 5, origen: 'tendencia' });
+  it('con todo a 0 no hay precio', () => {
+    expect(precioDe(0, 0)).toEqual({ precio: null, origen: null });
   });
 });
