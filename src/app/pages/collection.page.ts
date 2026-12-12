@@ -25,6 +25,7 @@ import { UsersService } from '../core/users.service';
 import { CardPricing, ValuationService } from '../core/valuation.service';
 import { ConfidenceBadgeComponent } from '../ui/confidence-badge.component';
 import { EurPipe, ThumbPipe } from '../ui/pipes';
+import { AnadirRapidoComponent } from '../ui/anadir-rapido.component';
 import { CabeceraComponent } from '../ui/cabecera.component';
 import { CardTileComponent } from '../ui/card-tile.component';
 import { LoadMoreComponent } from '../ui/load-more.component';
@@ -98,6 +99,7 @@ interface Fila {
     QtyControlComponent,
     ConfidenceBadgeComponent,
     CabeceraComponent,
+    AnadirRapidoComponent,
     CardTileComponent,
     LoadMoreComponent,
     SelectorSetsComponent,
@@ -113,6 +115,9 @@ interface Fila {
         @if (propia()) {
           <a class="enlace-accion" routerLink="/importar">Importar / exportar</a>
           <a class="enlace-accion" routerLink="/importar" fragment="empezar-de-cero">Borrar colección</a>
+          <button type="button" class="enlace-accion" [attr.aria-expanded]="rapido()" (click)="rapido.set(!rapido())">
+            {{ rapido() ? 'Cerrar añadir rápido' : 'Añadir rápido' }}
+          </button>
         }
         @if (otros().length) {
           <label class="selector">
@@ -257,6 +262,9 @@ interface Fila {
             [progreso]="progresoSets()"
             (elegir)="elegirSet($event)"
           />
+        }
+        @if (propia() && rapido()) {
+          <app-anadir-rapido />
         }
         <section class="controles" [class.lista-activa]="v.vista() === 'lista'">
           <input
@@ -1047,6 +1055,8 @@ export class CollectionPage implements OnInit {
   private readonly descartadas = inject(DescartadasService);
   private readonly wish = inject(WishlistService);
   private readonly intercambiables = inject(IntercambiablesService);
+  /** Bloque de añadir rápido abierto. */
+  protected readonly rapido = signal(false);
   private readonly buscador = viewChild<ElementRef<HTMLInputElement>>('buscador');
 
   /**
@@ -1456,15 +1466,24 @@ export class CollectionPage implements OnInit {
   protected readonly huerfanas = computed(() => this.valor().fueraDeCatalogo);
 
   protected readonly filas = computed(() => {
-    const q = this.v.texto().trim().toLowerCase();
     const pasa = this.filtroExtra();
     const v = this.v;
+    // Mismo filtro que la carpeta (set, texto, dominio, tipo, rareza), para que las dos
+    // vistas enseñen las mismas cartas. Una promo pasa si pasa su carta original.
+    const validas = new Set(
+      this.catalog
+        .filter({
+          texto: v.texto(),
+          sets: v.set() ? [v.set()] : [],
+          domains: v.dominio() ? [v.dominio()] : [],
+          types: v.tipo() ? [v.tipo()] : [],
+          rarities: v.rareza() ? [v.rareza()] : [],
+        })
+        .map((c) => c.cardId),
+    );
     const filtradas = this.todas().filter(
       (f) =>
-        (!q || f.card.name.toLowerCase().includes(q) || f.card.cardId.toLowerCase().includes(q)) &&
-        (!v.dominio() || f.card.domains.includes(v.dominio())) &&
-        (!v.tipo() || f.card.type === v.tipo()) &&
-        (!v.rareza() || f.card.rarity === v.rareza()) &&
+        (validas.has(f.card.cardId) || (!!f.card.promoDe && validas.has(f.card.promoDe))) &&
         pasa(f.card),
     );
     const ordenadas = [...filtradas];
