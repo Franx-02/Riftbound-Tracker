@@ -9,6 +9,8 @@ import {
   input,
   signal,
   untracked,
+  ElementRef,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
@@ -258,6 +260,7 @@ interface Fila {
         }
         <section class="controles" [class.lista-activa]="v.vista() === 'lista'">
           <input
+            #buscador
             type="search"
             placeholder="Buscar por nombre o código"
             aria-label="Buscar en esta colección"
@@ -1031,7 +1034,10 @@ interface Fila {
       }
     }
   `,
-  host: { '(document:keydown.escape)': 'v.filtrosAbiertos.set(false)' },
+  host: {
+    '(document:keydown.escape)': 'v.filtrosAbiertos.set(false)',
+    '(document:keydown)': 'teclearEnBuscador($event)',
+  },
 })
 export class CollectionPage implements OnInit {
   protected readonly catalog = inject(CatalogService);
@@ -1041,6 +1047,25 @@ export class CollectionPage implements OnInit {
   private readonly descartadas = inject(DescartadasService);
   private readonly wish = inject(WishlistService);
   private readonly intercambiables = inject(IntercambiablesService);
+  private readonly buscador = viewChild<ElementRef<HTMLInputElement>>('buscador');
+
+  /**
+   * Escribir sin haber pulsado en el buscador también busca: una tecla de texto (o borrar)
+   * con el foco fuera de cualquier campo lo lleva al buscador, y la letra cae ahí.
+   */
+  protected teclearEnBuscador(ev: KeyboardEvent): void {
+    const campo = this.buscador()?.nativeElement;
+    if (!campo || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
+    if (ev.key.length !== 1 && ev.key !== 'Backspace') return;
+    const foco = document.activeElement as HTMLElement | null;
+    if (foco === campo) return;
+    // El espacio sobre un botón o un enlace es pulsarlo, no escribir.
+    if (ev.key === ' ' && foco?.closest('button, a, [role="button"], label')) return;
+    if (foco?.closest('input, textarea, select, [contenteditable="true"], dialog[open], [role="dialog"]')) return;
+    // Al final del texto que ya hubiera, y sin moverse la página hasta el campo.
+    campo.focus({ preventScroll: true });
+    campo.setSelectionRange(campo.value.length, campo.value.length);
+  }
 
   // ── Selección múltiple ────────────────────────────────────────────────────────────
   protected readonly seleccionando = signal(false);
